@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="author" content="John Treimun, Centro de Inteligencia Territorial, Universidad Adolfo Ibáñez">
+  <title>FIBE Terreno - Ficha Básica de Emergencia Municipal GRD</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.95);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --muni-red: #920000;    /* Rojo Granate Institucional La Serena */
+      --muni-red-light: #b91c1c;
+      
+      /* Paleta de colores temáticos por módulo (MDSF / Municipal) */
+      --mod-ubi: #0284c7;     /* Azul Océano / Ubicación */
+      --mod-hogar: #0d9488;   /* Teal / Composición Hogar */
+      --mod-neces: #b45309;   /* Ámbar Oscuro / Necesidades Especiales */
+      --mod-viv: #4338ca;     /* Índigo / Información Vivienda */
+      --mod-dano: #c2410c;    /* Terracota / Apreciación del Daño */
+      --mod-redes: #15803d;   /* Verde Bosque / Redes y Participación */
+      --mod-firma: #475569;   /* Pizarra / Cierre y Firmas */
+    }
+
+    * {
+      -webkit-box-sizing: border-box;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0f172a linear-gradient(135deg, #0f172a 0%, #020617 100%);
+      color: var(--text);
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: 10px;
+      padding-bottom: 90px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      max-width: 540px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header Principal */
+    .header {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(14, 165, 233, 0.4);
+      padding: 12px 14px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .header-info h1 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-info p {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    /* Botón Flotante Redondo 'Volver Arriba' (Scroll to Top) */
+    .btn-scroll-top {
+      position: fixed;
+      bottom: 25px;
+      right: 20px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #0ea5e9;
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+      color: #ffffff;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 4px 15px rgba(2, 132, 199, 0.5);
+      font-size: 1.2rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      transform: translateY(10px);
+    }
+
+    .btn-scroll-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .btn-scroll-top:active {
+      transform: scale(0.92);
+    }
+
+    .badge-emergency {
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Pestañas Principales (Navegación Nivel 1 Superior) */
+    .tabs {
+      display: flex;
+      background: #090d16;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 11px 4px;
+      border: 1px solid transparent;
+      background: #1e293b;
+      color: #94a3b8;
+      font-weight: 800;
+      font-size: 0.78rem;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.25s ease;
+      letter-spacing: 0.3px;
+    }
+
+    .tab-btn:hover {
+      color: #ffffff;
+      background: #334155;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+      color: #ffffff;
+      border-color: #38bdf8;
+      box-shadow: 0 3px 12px rgba(14, 165, 233, 0.4);
+      transform: scale(1.02);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Sub-navegación Nivel 2: Modulos por Módulo (Grid Chips Secundarios) */
+    .sub-nav-header {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .subtabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px dashed #334155;
+      border-radius: 12px;
+      padding: 6px;
+    }
+
+    .subtabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .subtab-btn {
+      padding: 8px 4px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #94a3b8;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .subtab-btn:hover {
+      border-color: #0ea5e9;
+      color: #ffffff;
+    }
+
+    .subtab-btn.active {
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+      transform: translateY(-1px);
+    }
+    .subtab-btn[data-mod="1"].active { background: var(--mod-ubi); border-color: #38bdf8; }
+    .subtab-btn[data-mod="2"].active { background: var(--mod-hogar); border-color: #2dd4bf; }
+    .subtab-btn[data-mod="3"].active { background: var(--mod-neces); border-color: #fbbf24; }
+    .subtab-btn[data-mod="4"].active { background: var(--mod-viv); border-color: #818cf8; }
+    .subtab-btn[data-mod="5"].active { background: var(--mod-dano); border-color: #fb923c; }
+    .subtab-btn[data-mod="6"].active { background: var(--mod-redes); border-color: #4ade80; }
+    .subtab-btn[data-mod="7"].active { background: var(--mod-firma); border-color: #cbd5e1; }
+
+    @media (max-width: 480px) {
+      .subtabs {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        padding: 5px;
+      }
+      .subtab-btn {
+        padding: 7px 2px;
+        font-size: 0.65rem;
+      }
+    }
+
+    /* Cards Módulos con Colores Diferenciados */
+    .card {
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .card.mod-ubica { border-top: 4px solid var(--mod-ubi); }
+    .card.mod-hogar { border-top: 4px solid var(--mod-hogar); }
+    .card.mod-neces { border-top: 4px solid var(--mod-neces); }
+    .card.mod-vivienda { border-top: 4px solid var(--mod-viv); }
+    .card.mod-dano { border-top: 4px solid var(--mod-dano); }
+    .card.mod-redes { border-top: 4px solid var(--mod-redes); }
+    .card.mod-firmas { border-top: 4px solid var(--mod-firma); }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .card.mod-ubica .card-title { color: #38bdf8; }
+    .card.mod-hogar .card-title { color: #2dd4bf; }
+    .card.mod-neces .card-title { color: #fbbf24; }
+    .card.mod-vivienda .card-title { color: #818cf8; }
+    .card.mod-dano .card-title { color: #fb923c; }
+    .card.mod-redes .card-title { color: #4ade80; }
+    .card.mod-firmas .card-title { color: #cbd5e1; }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+
+    /* Botones de Ayuda Popup (Tooltips Interativos) */
+    .help-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s ease;
+    }
+
+    .help-btn:hover {
+      transform: scale(1.15);
+      background: #38bdf8;
+    }
+
+    /* Modal Popup Estilo Emergencia */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(2, 6, 23, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 10000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+    }
+
+    .modal-card {
+      background: #1e293b;
+      border: 2px solid #0ea5e9;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      animation: modalFadeIn 0.2s ease-out;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #334155;
+    }
+
+    .modal-close {
+      background: #334155;
+      color: #ffffff;
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      font-size: 0.8rem;
+      color: #f8fafc;
+      line-height: 1.45;
+    }
+
+    .modal-body code {
+      background: #090d16;
+      color: #6ee7b7;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.82rem;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="tel"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 0.85rem;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: #0ea5e9;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+
+    .coord-input {
+      font-family: monospace, sans-serif !important;
+      font-weight: 700 !important;
+      color: #38bdf8 !important;
+      border: 1px solid #0ea5e9 !important;
+      background: #090d16 !important;
+    }
+
+    /* Tabla Dinámica de Integrantes (Módulo 2 Elegante y Espacioso) */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 10px;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      background: #090d16;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.3);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .members-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.78rem;
+      color: #f8fafc;
+      min-width: 1050px;
+    }
+
+    .members-table th {
+      background: #1e293b;
+      color: #2dd4bf;
+      padding: 12px 10px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid #0d9488;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .members-table tr {
+      transition: background 0.15s ease;
+    }
+
+    .members-table tr:hover {
+      background: rgba(13, 148, 136, 0.08);
+    }
+
+    .members-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      vertical-align: middle;
+    }
+
+    .members-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .members-table input, .members-table select {
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      border-radius: 7px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #ffffff;
+      height: 36px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .members-table input:focus, .members-table select:focus {
+      border-color: #2dd4bf;
+      box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.2);
+    }
+
+    .btn-add-member {
+      background: #0d9488;
+      color: #ffffff;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+      width: 100%;
+    }
+
+    .btn-del-member {
+      background: #ef4444;
+      color: #ffffff;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Selector de Píldoras para Opciones Rápidas */
+    .pill-selector {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 10px;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.2s;
+    }
+
+    .pill-btn.selected {
+      color: #ffffff;
+      border-color: #0ea5e9;
+      background: #1e293b;
+    }
+
+    .pill-btn.danger.selected { background: #991b1b; border-color: #ef4444; }
+    .pill-btn.warning.selected { background: #854d0e; border-color: #f59e0b; }
+    .pill-btn.success.selected { background: #166534; border-color: #10b981; }
+
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .checkbox-item {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+    }
+
+    .checkbox-item.checked {
+      border-color: #0ea5e9;
+      color: #ffffff;
+      background: #1e293b;
+    }
+
+    .btn-gps {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    /* Foto & Evidencia */
+    .photo-box {
+      border: 2px dashed #0284c7;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      background: #090d16;
+    }
+
+    .photo-preview {
+      width: 100%;
+      max-height: 220px;
+      object-fit: contain;
+      background: #020617;
+      border-radius: 8px;
+      margin-top: 8px;
+      border: 1px solid #0ea5e9;
+      display: none;
+    }
+
+    /* Firma Digital Canvas */
+    .signature-pad {
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #ffffff;
+      width: 100%;
+      height: 120px;
+      touch-action: none;
+    }
+
+    .btn-clear-sig {
+      background: #475569;
+      color: #ffffff;
+      border: none;
+      padding: 4px 8px;
+      font-size: 0.7rem;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    /* Botón Guardar */
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      background: #166534;
+      background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+      color: #ffffff;
+      border: 1px solid #22c55e;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(22, 101, 52, 0.4);
+    }
+
+    /* Banner resumen ubicación */
+    .location-summary-banner {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid #f59e0b;
+      color: #fde047;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .location-summary-banner.ok {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: #10b981;
+      color: #6ee7b7;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: none;
+      z-index: 9999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .counter-badge {
+      background: #0f172a;
+      border: 1px solid #0ea5e9;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      color: #38bdf8;
+    }
+
+    .btn-export {
+      width: 100%;
+      padding: 11px;
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+
+    .record-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toast" id="toast">✅ Operación realizada con éxito</div>
+
+  <!-- BOTÓN FLOTANTE REDONDO 'VOLVER ARRIBA' (SCROLL TO TOP) -->
+  <button type="button" class="btn-scroll-top" id="btn-scroll-top" onclick="scrollToTop()" title="Volver al principio">
+    ⬆
+  </button>
+
+  <!-- MODAL POPUP PARA INDICACIONES DE FORMATO -->
+  <div class="modal-overlay" id="help-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="modal-title">ℹ️ Indicaciones de Llenado</span>
+        <button class="modal-close" onclick="closeHelpModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modal-content">
+        <!-- Se puebla dinámicamente con JS -->
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    
+    <!-- Encabezado Principal Ilustrado Municipalidad de La Serena -->
+    <div class="header" style="flex-direction:column; align-items:stretch; gap:8px; background: linear-gradient(135deg, #920000 0%, #680000 100%); border: 1px solid #b91c1c;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:6px;">
+        <a href="https://laserena.cl/" target="_blank" title="Visitar Sitio Oficial Municipalidad de La Serena" style="display:inline-flex; align-items:center;">
+          <img src="https://framework.laserena.cl/img/horizontal-blanco.svg" alt="Ilustre Municipalidad de La Serena" style="height: 36px; max-width: 230px; object-fit: contain; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
+        </a>
+        <div class="badge-emergency" style="background:#ffffff; color:#920000; font-weight:900;">EMERGENCIA GRD</div>
+      </div>
+      <div class="header-info">
+        <h1 style="font-size:1.08rem; color:#ffffff; font-weight:800;">🌧️ FIBE Terreno Municipal</h1>
+        <p style="color:#fecdd3; font-weight:600;">Ficha Básica de Emergencia - Gestión del Riesgo de Desastres (GRD)</p>
+      </div>
+
+      <!-- BARRA DE PROGRESO EN TIEMPO REAL (%) -->
+      <div style="background:rgba(15,23,42,0.6); padding:5px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.2); margin-top:2px;">
+        <div style="display:flex; justify-content:space-between; font-size:0.65rem; font-weight:800; color:#ffffff; margin-bottom:3px;">
+          <span>📊 AVANCE DE FICHA</span>
+          <span id="progress-percent-val" style="color:#6ee7b7;">0% COMPLETO</span>
+        </div>
+        <div style="width:100%; background:rgba(255,255,255,0.2); height:6px; border-radius:3px; overflow:hidden;">
+          <div id="progress-bar-fill" style="width:0%; height:100%; background:linear-gradient(90deg, #10b981 0%, #34d399 100%); transition:width 0.3s ease;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navegación por Pestañas Principales -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('form')">📋 Ficha FIBE</button>
+      <button class="tab-btn" onclick="switchTab('records')">
+        💾 Registros (<span id="record-count">0</span>)
+      </button>
+      <button class="tab-btn" onclick="switchTab('track')">
+        🧭 Ruta (<span id="track-count">0</span> km)
+      </button>
+      <button class="tab-btn" onclick="switchTab('manual')">📘 Manual</button>
+    </div>
+
+    <!-- TAB 1: FORMULARIO FICHA FIBE -->
+    <div class="tab-content active" id="tab-form">
+      
+      <!-- Sub-navegación Nivel 2: Saltos Rápidos por Módulo FIBE -->
+      <div style="margin-top: 4px;">
+        <div class="sub-nav-header">
+          <span>⚡ ACCESO RÁPIDO POR MÓDULOS EN FICHA</span>
+        </div>
+        <div class="subtabs">
+          <button type="button" class="subtab-btn active" data-mod="1" onclick="scrollToModule('mod-1')">📍 1. Ubicación</button>
+          <button type="button" class="subtab-btn" data-mod="2" onclick="scrollToModule('mod-2')">👥 2. Integrantes</button>
+          <button type="button" class="subtab-btn" data-mod="3" onclick="scrollToModule('mod-3')">♿ 3. Salud/Prio</button>
+          <button type="button" class="subtab-btn" data-mod="4" onclick="scrollToModule('mod-4')">🏠 4. Vivienda</button>
+          <button type="button" class="subtab-btn" data-mod="5" onclick="scrollToModule('mod-5')">⚠️ 5. Daño FIBE</button>
+          <button type="button" class="subtab-btn" data-mod="6" onclick="scrollToModule('mod-6')">🤝 6. Redes</button>
+          <button type="button" class="subtab-btn" data-mod="7" onclick="scrollToModule('mod-7')">📷 7. Firmas/Foto</button>
+        </div>
+      </div>
+
+      <!-- FECHAS Y FOLIO PROTOCOLO FIBE -->
+      <div class="card" style="border-top: 3px solid #64748b;">
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div class="form-group">
+            <label for="fibe_id_input" style="color:#38bdf8; font-weight:800;">
+              🆔 N° Folio / ID Ficha FIBE (Editable)
+              <button type="button" class="help-btn" onclick="showHelp('folio')">?</button>
+            </label>
+            <input type="text" id="fibe_id_input" class="coord-input" style="font-size:0.9rem; letter-spacing:0.5px; border-color:#38bdf8;" placeholder="FIBE-20260724-XXXX">
+          </div>
+          <div class="form-group">
+            <label for="nombre_emergencia">Nombre Emergencia</label>
+            <input type="text" id="nombre_emergencia" value="Sistema Frontal 2026" placeholder="Nombre evento">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="fecha_evento">Fecha Evento / Siniestro</label>
+            <input type="date" id="fecha_evento">
+          </div>
+          <div class="form-group">
+            <label for="fecha_encuestaje">Fecha Encuestaje en Terreno</label>
+            <input type="date" id="fecha_encuestaje">
+          </div>
+        </div>
+      </div>
+
+      <!-- MÓDULO 1: DIRECCIÓN DEL HOGAR (COLOR AZUL) -->
+      <div class="card mod-ubica" id="mod-1">
+        <div class="card-title">
+          <span>📍 1. Dirección del Hogar</span>
+          <button type="button" class="help-btn" onclick="showHelp('ubicacion')">?</button>
+        </div>
+        
+        <div style="background:#090d16; border:1px solid #0284c7; border-radius:10px; padding:10px; margin-bottom:10px;">
+          <label style="color:#38bdf8; font-weight:800; font-size:0.75rem;">
+            🎯 COORDENADAS GPS (WGS84 / UTM)
+            <button type="button" class="help-btn" onclick="showHelp('gps')">?</button>
+          </label>
+          <div class="grid-2" style="margin-top:4px;">
+            <input type="text" id="manual_lat" class="coord-input" placeholder="Latitud (ej: -29.902700)" oninput="updateManualGPS()">
+            <input type="text" id="manual_lng" class="coord-input" placeholder="Longitud (ej: -71.252000)" oninput="updateManualGPS()">
+          </div>
+
+          <button class="btn-gps" style="margin-top:8px;" onclick="requestGPSPermissions()">
+            📡 CAPTURAR GPS EN VIVO
+          </button>
+          <div id="gps-coords" style="font-size:0.7rem; color:#94a3b8; font-family:monospace; margin-top:4px; text-align:center;">
+            Estado GPS: Esperando captura...
+          </div>
+
+          <div style="margin-top:8px;">
+            <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:6px;">
+              <label style="color:#38bdf8; font-weight:800; font-size:0.72rem;">MAPA INTERACTIVO (100% OFFLINE DISPONIBLE):</label>
+              
+              <!-- FILA 1: CAPAS DE MAPA -->
+              <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:4px; width:100%;">
+                <button type="button" style="background:#1e293b; border:1px solid #0284c7; color:#38bdf8; font-size:0.65rem; font-weight:700; padding:5px 2px; border-radius:6px; cursor:pointer; text-align:center;" onclick="switchMapLayer('osm')">🗺️ Calles</button>
+                <button type="button" style="background:#1e293b; border:1px solid #10b981; color:#6ee7b7; font-size:0.65rem; font-weight:700; padding:5px 2px; border-radius:6px; cursor:pointer; text-align:center;" onclick="switchMapLayer('sat')">🛰️ Satélite HD</button>
+                <button type="button" style="background:#1e293b; border:1px solid #f59e0b; color:#fde047; font-size:0.65rem; font-weight:700; padding:5px 2px; border-radius:6px; cursor:pointer; text-align:center;" onclick="switchMapLayer('google')">🌐 Híbrido</button>
+              </div>
+
+              <!-- FILA 2: ACCIONES DEL MAPA -->
+              <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:4px; width:100%;">
+                <button type="button" style="background:#475569; border:1px solid #64748b; color:#ffffff; font-size:0.68rem; font-weight:800; padding:5px 2px; border-radius:6px; cursor:pointer; text-align:center;" onclick="clearMapMarker()" title="Quitar punto marcado del mapa">🧹 Limpiar Punto</button>
+                <button type="button" style="background:#920000; border:1px solid #ef4444; color:#ffffff; font-size:0.68rem; font-weight:800; padding:5px 2px; border-radius:6px; cursor:pointer; text-align:center;" onclick="resetMapView()" title="Retornar Vista Inicial La Serena">🎯 Centrar Mapa</button>
+              </div>
+            </div>
+
+            <div id="interactive-map" style="height: 180px; width: 100%; border-radius: 8px; border: 1px solid #0284c7;"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="region">Región</label>
+            <input type="text" id="region" value="Coquimbo">
+          </div>
+          <div class="form-group">
+            <label for="comuna">Comuna</label>
+            <input type="text" id="comuna" value="La Serena">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="localidad">Ciudad / Localidad</label>
+            <input type="text" id="localidad" value="La Serena" placeholder="Ej: La Serena, Islon...">
+          </div>
+          <div class="form-group">
+            <label for="sector">
+              Población / Sector / AH
+              <button type="button" class="help-btn" onclick="showHelp('sector')">?</button>
+            </label>
+            <input type="text" id="sector" placeholder="Ej: Las Compañías, La Florida...">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="unidad_vecinal">Unidad Vecinal</label>
+            <input type="text" id="unidad_vecinal" placeholder="N° o Nombre UV">
+          </div>
+          <div class="form-group">
+            <label for="zona_vivienda">Zona Territorial</label>
+            <select id="zona_vivienda">
+              <option value="Urbana" selected>Urbana</option>
+              <option value="Rural">Rural</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="direccion">
+            Avenida / Calle / Camino / Pasaje
+            <button type="button" class="help-btn" onclick="showHelp('direccion')">?</button>
+          </label>
+          <input type="text" id="direccion" placeholder="Nombre de calle o camino principal">
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label for="num_casa">Número N°</label>
+            <input type="text" id="num_casa" placeholder="1234 o s/n">
+          </div>
+          <div class="form-group">
+            <label for="depto">Depto / Casa</label>
+            <input type="text" id="depto" placeholder="Ej: 202">
+          </div>
+          <div class="form-group">
+            <label for="block">Block / Sitio</label>
+            <input type="text" id="block" placeholder="Ej: B">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="telefono1">
+              Teléfono Principal #1
+              <button type="button" class="help-btn" onclick="showHelp('telefono')">?</button>
+            </label>
+            <input type="tel" id="telefono1" placeholder="+56 9 1234 5678" onblur="formatPhoneInput(this)">
+          </div>
+          <div class="form-group">
+            <label for="telefono2">Teléfono Secundario #2</label>
+            <input type="tel" id="telefono2" placeholder="+56 9 8765 4321" onblur="formatPhoneInput(this)">
+          </div>
+        </div>
+      </div>
+
+      <!-- MÓDULO 2: COMPOSICIÓN DEL HOGAR (COLOR TEAL) -->
+      <div class="card mod-hogar" id="mod-2">
+        <div class="card-title">
+          <span>👥 2. Composición del Hogar</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span style="font-size:0.75rem; color:#2dd4bf;">Integrantes: <span id="members-count">1</span></span>
+            <button type="button" class="help-btn" onclick="showHelp('rut')">?</button>
+          </div>
+        </div>
+
+        <!-- Contenedor Dinámico de Integrantes por Tarjetas de 4 Sub-Secciones (Sin Scroll Horizontal) -->
+        <div id="members-container" style="display:flex; flex-direction:column; gap:12px; margin-top:8px;">
+          <!-- Se puebla dinámicamente con JS -->
+        </div>
+
+        <button type="button" class="btn-add-member" onclick="addHouseholdMember()">➕ AGREGAR INTEGRANTE AL HOGAR</button>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="form-group">
+            <label for="cant_embarazadas">N° Mujeres Embarazadas</label>
+            <input type="number" id="cant_embarazadas" value="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="cant_cronicos">N° Enfermos Crónicos</label>
+            <input type="number" id="cant_cronicos" value="0" min="0">
+          </div>
+        </div>
+      </div>
+
+      <!-- MÓDULO 3: NECESIDADES ESPECIALES Y PRIORIDADES (COLOR ÁMBAR) -->
+      <div class="card mod-neces" id="mod-3">
+        <div class="card-title">
+          <span>♿ 3. Necesidades Especiales y Prioridades</span>
+          <button type="button" class="help-btn" onclick="showHelp('necesidades')">?</button>
+        </div>
+        
+        <label style="color:#fbbf24; font-size:0.78rem;">Cuidados Especiales Requeridos en el Hogar:</label>
+        <div class="checkbox-grid" style="margin-bottom:10px;">
+          <label class="checkbox-item"><input type="checkbox" value="Atención Salud General" class="cuidado-chk"> Salud General</label>
+          <label class="checkbox-item"><input type="checkbox" value="Apoyo Salud Mental" class="cuidado-chk"> Salud Mental</label>
+          <label class="checkbox-item"><input type="checkbox" value="Ayuda Técnica Discapacidad" class="cuidado-chk"> Ayuda Técnica</label>
+          <label class="checkbox-item"><input type="checkbox" value="No Requiere Cuidado" class="cuidado-chk"> No Requiere</label>
+        </div>
+
+        <label style="color:#fbbf24; font-size:0.78rem;">Dependencias Médicas / Vitales en el Hogar:</label>
+        <div class="checkbox-grid" style="margin-bottom:10px;">
+          <label class="checkbox-item"><input type="checkbox" value="Electrodependencia" class="dep-chk"> Electrodependencia</label>
+          <label class="checkbox-item"><input type="checkbox" value="Oxigenodependencia" class="dep-chk"> Oxígenodependencia</label>
+          <label class="checkbox-item"><input type="checkbox" value="Insulinodependencia" class="dep-chk"> Insulinodependencia</label>
+          <label class="checkbox-item"><input type="checkbox" value="Sin Dependencia" class="dep-chk"> Sin Dependencia</label>
+        </div>
+
+        <label style="color:#fbbf24; font-size:0.78rem;">Necesidades Básicas Prioritarias (Máx 3):</label>
+        <div class="checkbox-grid">
+          <label class="checkbox-item"><input type="checkbox" value="Alimentos" class="prio-chk"> Alimentos</label>
+          <label class="checkbox-item"><input type="checkbox" value="Agua Potable" class="prio-chk"> Agua Potable</label>
+          <label class="checkbox-item"><input type="checkbox" value="Frazadas/Colchones" class="prio-chk"> Colchón/Frazadas</label>
+          <label class="checkbox-item"><input type="checkbox" value="Kit Aseo" class="prio-chk"> Kit de Aseo</label>
+          <label class="checkbox-item"><input type="checkbox" value="Caleffaccion/Gas" class="prio-chk"> Cefefacción/Gas</label>
+          <label class="checkbox-item"><input type="checkbox" value="Materiales Construccion" class="prio-chk"> Materiales Const.</label>
+        </div>
+      </div>
+
+      <!-- MÓDULO 4: INFORMACIÓN DE LA VIVIENDA (COLOR ÍNDIGO) -->
+      <div class="card mod-vivienda" id="mod-4">
+        <div class="card-title">
+          <span>🏠 4. Información de la Vivienda</span>
+          <button type="button" class="help-btn" onclick="showHelp('vivienda')">?</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="tipo_vivienda">Tipo de Vivienda</label>
+            <select id="tipo_vivienda">
+              <option value="1. Casa" selected>1. Casa</option>
+              <option value="2. Departamento">2. Departamento</option>
+              <option value="3. Mediagua/Pieza">3. Mediagua / Pieza</option>
+              <option value="4. Otro">4. Otro</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="ocupacion_sitio">Ocupación del Sitio</label>
+            <select id="ocupacion_sitio">
+              <option value="1. Propio" selected>1. Propio</option>
+              <option value="2. Arrendado">2. Arrendado</option>
+              <option value="3. Cedido o Allegado">3. Cedido o Allegado</option>
+              <option value="4. Ocupación Irregular">4. Ocupación Irregular</option>
+              <option value="5. Otro">5. Otro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="tiene_seguro">¿Cuenta con Seguro de Hogar?</label>
+            <select id="tiene_seguro">
+              <option value="No" selected>No</option>
+              <option value="Si">Sí</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="donde_duermen">¿Dónde duermen actualmente?</label>
+            <select id="donde_duermen">
+              <option value="1. Domicilio" selected>1. En su Domicilio</option>
+              <option value="2. Albergue Municipal">2. Albergue Municipal</option>
+              <option value="3. Otro Domicilio/Familiar">3. Casa de Familiar/Vecino</option>
+              <option value="4. Vía pública/Sitio">4. Vía pública / Sitio</option>
+            </select>
+          </div>
+        </div>
+
+        <label style="color:#818cf8; font-size:0.75rem;">Servicios Básicos Interrumpidos por la Emergencia:</label>
+        <div class="checkbox-grid">
+          <label class="checkbox-item"><input type="checkbox" value="Agua Potable" class="svc-chk"> Agua Potable</label>
+          <label class="checkbox-item"><input type="checkbox" value="Electricidad" class="svc-chk"> Electricidad</label>
+          <label class="checkbox-item"><input type="checkbox" value="Alcantarillado/Fosa" class="svc-chk"> Alcantarillado</label>
+          <label class="checkbox-item"><input type="checkbox" value="Gas" class="svc-chk"> Gas Red/Galón</label>
+        </div>
+      </div>
+
+      <!-- MÓDULO 5: APRECIACIÓN DEL DAÑO FIBE (COLOR TERRACOTA) -->
+      <div class="card mod-dano" id="mod-5">
+        <div class="card-title">
+          <span>⚠️ 5. Apreciación del Daño (Uso Encuestador)</span>
+          <button type="button" class="help-btn" onclick="showHelp('dano')">?</button>
+        </div>
+
+        <div class="form-group">
+          <label for="nivel_dano_vivienda">Nivel de Daño en Vivienda (Escala Oficial FIBE)</label>
+          <select id="nivel_dano_vivienda">
+            <option value="1. No Afectada">1. No Afectada (Sin daño)</option>
+            <option value="2. Poco Afectada (Habitable)">2. Poco Afectada (Habitable)</option>
+            <option value="3. Medianamente Afectada (Habitable parcial)" selected>3. Medianamente Afectada</option>
+            <option value="4. Muy Afectada (Inhabitable temporal)">4. Muy Afectada (Inhabitable)</option>
+            <option value="5. Destruida / Colapsada">5. Destruida / Colapsada (Pérdida Total)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="nivel_dano_enseres">Afectación de Enseres (Muebles / Ropa / Electrodomésticos)</label>
+          <select id="nivel_dano_enseres">
+            <option value="1. No Afectados">1. No Afectados</option>
+            <option value="2. Poco Afectados">2. Poco Afectados</option>
+            <option value="3. Medianamente Afectados" selected>3. Medianamente Afectados</option>
+            <option value="4. Muy Afectados / Pérdida Total">4. Muy Afectados / Pérdida Total</option>
+          </select>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="dano_significativo">¿Daño Significativo Observado?</label>
+            <select id="dano_significativo">
+              <option value="Si" selected>Sí</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="vivienda_habitable">¿La vivienda puede ser habitada?</label>
+            <select id="vivienda_habitable">
+              <option value="Si">Sí</option>
+              <option value="No" selected>No</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════════════════════
+             CERTIFICADO DE CONDICIÓN DE HABITABILIDAD — MUNICIPALIDAD DE LA SERENA
+             DIRECCIÓN DE OBRAS / EMERGENCIA TEMPORAL JULIO 2026
+             Ref: Documento físico oficial aplicado en terreno por encuestadores FIBE
+             ══════════════════════════════════════════════════════════════════ -->
+        <div style="margin-top:14px; border:1px solid #c2410c; border-radius:8px; padding:10px; background:rgba(194,65,12,0.07);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="color:#fb923c; font-size:0.75rem; font-weight:800; letter-spacing:0.05em;">🏛️ CERTIFICADO DE CONDICIÓN DE HABITABILIDAD — DIRECCIÓN DE OBRAS MLS</span>
+          </div>
+
+          <!-- 1. DESCRIPCIÓN INMUEBLE -->
+          <div style="margin-bottom:10px;">
+            <label style="color:#fca5a5; font-size:0.7rem; font-weight:700; display:block; margin-bottom:6px;">1. DESCRIPCIÓN DEL INMUEBLE:</label>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+              <label style="color:#e2e8f0; font-size:0.72rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="radio" name="cert_tipo_inmueble" id="cert_tipo_casa" value="Casa" style="accent-color:#fb923c;" checked>
+                <span>🏠 Casa</span>
+              </label>
+              <label style="color:#e2e8f0; font-size:0.72rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="radio" name="cert_tipo_inmueble" id="cert_tipo_edificio" value="Edificio" style="accent-color:#fb923c;">
+                <span>🏢 Edificio / Condominio</span>
+              </label>
+            </div>
+
+            <label style="color:#fca5a5; font-size:0.7rem; font-weight:700; display:block; margin-bottom:5px;">Estructura Predominante:</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+              <label style="color:#e2e8f0; font-size:0.7rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="cert_albanileria" value="Albañilería" style="accent-color:#fb923c;"> Albañilería
+              </label>
+              <label style="color:#e2e8f0; font-size:0.7rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="cert_hormigon" value="Hormigón Armado" style="accent-color:#fb923c;"> Hormigón Armado
+              </label>
+              <label style="color:#e2e8f0; font-size:0.7rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="cert_acero" value="Acero" style="accent-color:#fb923c;"> Acero
+              </label>
+              <label style="color:#e2e8f0; font-size:0.7rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="cert_madera" value="Madera" style="accent-color:#fb923c;"> Madera
+              </label>
+              <label style="color:#e2e8f0; font-size:0.7rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="cert_adobe" value="Adobe" style="accent-color:#fb923c;"> Adobe
+              </label>
+            </div>
+          </div>
+
+          <!-- 2. ELEMENTOS CONSTRUCTIVOS — DAÑO MAYOR / DAÑO MENOR -->
+          <div style="margin-bottom:10px;">
+            <label style="color:#fca5a5; font-size:0.7rem; font-weight:700; display:block; margin-bottom:6px;">2. ELEMENTOS CONSTRUCTIVOS — TIPO DE DAÑO:</label>
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.7rem; color:#e2e8f0;">
+                <thead>
+                  <tr style="background:rgba(194,65,12,0.3);">
+                    <th style="text-align:left; padding:5px 6px; border-bottom:1px solid #c2410c; color:#fb923c;">Elemento</th>
+                    <th style="text-align:center; padding:5px 6px; border-bottom:1px solid #c2410c; color:#ef4444; width:80px;">⚠️ D.Mayor</th>
+                    <th style="text-align:center; padding:5px 6px; border-bottom:1px solid #c2410c; color:#fbbf24; width:80px;">⚡ D.Menor</th>
+                    <th style="text-align:center; padding:5px 6px; border-bottom:1px solid #c2410c; color:#94a3b8; width:80px;">— Sin Daño</th>
+                  </tr>
+                </thead>
+                <tbody id="cert-elementos-tbody">
+                  <!-- Generado por JS: makeElemRow() -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3. DECLARACIÓN DE CONDICIÓN DE HABITABILIDAD -->
+          <div style="margin-bottom:4px;">
+            <label style="color:#fca5a5; font-size:0.7rem; font-weight:700; display:block; margin-bottom:6px;">3. DECLARACIÓN DE CONDICIÓN DE HABITABILIDAD:</label>
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <label style="color:#e2e8f0; font-size:0.72rem; display:flex; align-items:flex-start; gap:8px; cursor:pointer; background:rgba(34,197,94,0.1); border:1px solid #15803d; border-radius:6px; padding:7px 9px;">
+                <input type="radio" name="cert_habitabilidad" id="cert_habitable" value="HABITABLE" style="accent-color:#22c55e; margin-top:2px;">
+                <span><strong style="color:#86efac;">HABITABLE</strong> — Los daños no impiden que el inmueble sea habitable o de precaria habitabilidad; se puede habitar en forma limitada.</span>
+              </label>
+              <label style="color:#e2e8f0; font-size:0.72rem; display:flex; align-items:flex-start; gap:8px; cursor:pointer; background:rgba(239,68,68,0.12); border:1px solid #991b1b; border-radius:6px; padding:7px 9px;">
+                <input type="radio" name="cert_habitabilidad" id="cert_inhabitable" value="INHABITABLE" style="accent-color:#ef4444; margin-top:2px;" checked>
+                <span><strong style="color:#fca5a5;">INHABITABLE</strong> — No se puede habitar hasta verificar condición por profesional competente.</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- OBSERVACIONES DEL INSPECTOR -->
+          <div style="margin-top:9px;">
+            <label for="cert_observaciones" style="color:#fca5a5; font-size:0.7rem; font-weight:700;">Observaciones del Certificado (Dirección de Obras):</label>
+            <textarea id="cert_observaciones" rows="2" style="width:100%; background:#0f172a; border:1px solid #c2410c; color:#e2e8f0; border-radius:6px; padding:6px; font-size:0.72rem; resize:vertical; margin-top:4px;" placeholder="Indicar observaciones adicionales del inspector de obras..."></textarea>
+          </div>
+
+          <!-- RUT DEL PROPIETARIO (vinculado al certificado) -->
+          <div style="margin-top:8px;">
+            <label for="cert_rut_propietario" style="color:#fca5a5; font-size:0.7rem; font-weight:700;">RUT Propietario (certificado):</label>
+            <input type="text" id="cert_rut_propietario" placeholder="Ej: 20.163.607-K" style="width:100%; background:#0f172a; border:1px solid #c2410c; color:#e2e8f0; border-radius:6px; padding:6px; font-size:0.72rem; margin-top:4px;">
+          </div>
+        </div>
+
+      </div>
+
+
+      <!-- MÓDULO 6: REDES Y PARTICIPACIÓN (COLOR VERDE) -->
+      <div class="card mod-redes" id="mod-6">
+        <div class="card-title"><span>🤝 6. Redes y Participación Comunitaria</span></div>
+
+        <div class="form-group">
+          <label for="ayuda_corto_plazo">¿Tiene posibilidad de recibir ayuda a corto plazo de familiares/vecinos?</label>
+          <select id="ayuda_corto_plazo">
+            <option value="Si" selected>Sí</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="tipo_ayuda_terceros">¿Qué ayuda podría recibir?</label>
+          <input type="text" id="tipo_ayuda_terceros" placeholder="Ej: Alojamiento temporal, alimentos, trabajo...">
+        </div>
+
+        <div class="form-group">
+          <label for="participacion_org">Participación en Organizaciones Sociales / Comunitarias</label>
+          <select id="participacion_org">
+            <option value="Junta de Vecinos / Organización Territorial" selected>Junta de Vecinos / Territorial</option>
+            <option value="Club Deportivo o Recreativo">Club Deportivo / Recreativo</option>
+            <option value="Organización Religiosa / Iglesia">Organización Religiosa / Iglesia</option>
+            <option value="Agrupación Adulto Mayor / Mujeres">Agrupación Adulto Mayor / Mujeres</option>
+            <option value="No ha participado">No ha participado</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- MÓDULO 7: EVIDENCIA Y FIRMAS (COLOR PIZARRA) -->
+      <div class="card mod-firmas" id="mod-7">
+        <div class="card-title">
+          <span>📷 7. Evidencia Fotográfica, Consentimiento y Firmas</span>
+          <button type="button" class="help-btn" onclick="showHelp('firmas')">?</button>
+        </div>
+
+        <div class="form-group">
+          <div class="photo-box" onclick="document.getElementById('photo-input').click()">
+            <span style="font-size: 1.5rem;">📸</span>
+            <div style="font-size: 0.82rem; font-weight: 800; color: #38bdf8; margin-top: 2px;">TOMAR O CARGAR FOTO DEL DAÑO</div>
+            <div style="font-size:0.68rem; color:#94a3b8;">Estampa automáticamente Fecha y Coordenadas en la imagen</div>
+            <div class="photo-status" id="photo-status"></div>
+            <input type="file" id="photo-input" accept="image/*" style="display: none;" onchange="handlePhoto(this)">
+          </div>
+          <img id="photo-preview" class="photo-preview" alt="Vista previa de foto estampada">
+        </div>
+
+        <div class="form-group">
+          <label for="notas">Observaciones del Encuestador / Observaciones de Terreno</label>
+          <textarea id="notas" rows="3" placeholder="Detalles relevantes de la emergencia o requerimientos municipales especiales..."></textarea>
+        </div>
+
+        <div style="background:#090d16; border:1px solid #475569; padding:8px; border-radius:8px; margin-bottom:10px;">
+          <div style="font-size:0.65rem; color:#cbd5e1; text-align:justify;">
+            📜 <strong>DECLARACIÓN JURADA Y CONSENTIMIENTO INFORMADO:</strong> Declaro bajo juramento que los datos contenidos en este documento son la expresión fiel de la verdad, según lo dispuesto en el D.S N°1434 de 2017 del MDSF.
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="rut_encuestado">
+              RUT Encuestado/a (Jefe/a)
+              <button type="button" class="help-btn" onclick="showHelp('rut')" style="width:14px; height:14px; font-size:0.55rem;">?</button>
+            </label>
+            <input type="text" id="rut_encuestado" placeholder="12.345.678-K" onblur="formatRutInput(this)">
+          </div>
+          <div class="form-group">
+            <label for="rut_encuestador">
+              RUT Encuestador/a Municipal
+              <button type="button" class="help-btn" onclick="showHelp('rut')" style="width:14px; height:14px; font-size:0.55rem;">?</button>
+            </label>
+            <input type="text" id="rut_encuestador" placeholder="15.876.543-2" onblur="formatRutInput(this)">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label style="color:#ffffff; font-weight:800; font-size:0.75rem;">Firma Encuestado/a (Pantalla Táctil)</label>
+            <canvas id="sig-encuestado" class="signature-pad" width="220" height="100" style="background:#ffffff; border:2px solid #38bdf8; border-radius:8px; width:100%; height:100px; touch-action:none; cursor:crosshair; box-shadow:0 2px 8px rgba(0,0,0,0.3);"></canvas>
+            <button type="button" class="btn-clear-sig" onclick="clearSignature('sig-encuestado')" style="margin-top:4px;">🗑️ Limpiar Firma</button>
+          </div>
+          <div class="form-group">
+            <label style="color:#ffffff; font-weight:800; font-size:0.75rem;">Firma Encuestador/a (Pantalla Táctil)</label>
+            <canvas id="sig-encuestador" class="signature-pad" width="220" height="100" style="background:#ffffff; border:2px solid #38bdf8; border-radius:8px; width:100%; height:100px; touch-action:none; cursor:crosshair; box-shadow:0 2px 8px rgba(0,0,0,0.3);"></canvas>
+            <button type="button" class="btn-clear-sig" onclick="clearSignature('sig-encuestador')" style="margin-top:4px;">🗑️ Limpiar Firma</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banner de Verificación de Ubicación previo al Guardado -->
+      <div class="location-summary-banner" id="location-summary-banner">
+        ⚠️ Ubicación aún no registrada (Utilice el GPS, toque el mapa o ingrese la dirección)
+      </div>
+
+      <button class="btn-submit" onclick="saveRecord()">
+        <span>💾 GUARDAR FICHA FIBE OFICIAL</span>
+      </button>
+
+    </div>
+
+    <!-- TAB 2: REGISTROS GUARDADOS -->
+    <div class="tab-content" id="tab-records">
+      <div class="card">
+        <div class="card-title">
+          <span>💾 Registros FIBE Guardados</span>
+          <span class="counter-badge">📋 <span id="rec-total">0</span> | 📸 <span id="photo-total">0</span></span>
+        </div>
+        <button class="btn-export" onclick="exportCSV()">📊 Exportar a Excel / CSV (Completo FIBE Oficial)</button>
+        <button class="btn-export" style="background:#0284c7;" onclick="exportGeoJSON()">🗺️ Exportar a GeoJSON (Capa SIG para QGIS / ArcGIS)</button>
+        <button class="btn-export" style="background:#475569;" onclick="exportJSON()">📄 Exportar Respaldos a JSON</button>
+        <button class="btn-export" style="background:#b91c1c; margin-top:5px;" onclick="clearRecords()">🗑️ Borrar Fichas Locales</button>
+      </div>
+
+      <div id="records-list"></div>
+    </div>
+
+    <!-- TAB 3: TRAZADOR DE RUTAS -->
+    <div class="tab-content" id="tab-track">
+      <div class="card">
+        <div class="card-title">
+          <span>🧭 Trazador de Rutas de Terreno</span>
+          <span class="counter-badge" id="tracking-status-badge" style="border-color:#ef4444; color:#fca5a5;">Detenido</span>
+        </div>
+        <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 8px;">
+          Registra la trayectoria de los encuestadores en terreno para control municipal de cobertura.
+        </div>
+
+        <div class="grid-2">
+          <button class="btn-export" id="btn-toggle-track" style="background:#10b981;" onclick="toggleTracking()">
+            ▶️ Iniciar Trazado
+          </button>
+          <button class="btn-export" style="background:#0284c7;" onclick="exportTrackGeoJSON()">
+            🗺️ Exportar Ruta GeoJSON
+          </button>
+        </div>
+
+        <div class="grid-2" style="margin-top: 6px;">
+          <div style="background:#0f172a; padding:8px; border-radius:8px; text-align:center;">
+            <label>Distancia Recorrida</label>
+            <div style="font-size:1.1rem; font-weight:800; color:#38bdf8;" id="track-dist-val">0.00 km</div>
+          </div>
+          <div style="background:#0f172a; padding:8px; border-radius:8px; text-align:center;">
+            <label>Puntos Registrados</label>
+            <div style="font-size:1.1rem; font-weight:800; color:#38bdf8;" id="track-pts-val">0</div>
+          </div>
+        </div>
+
+        <button class="btn-export" style="background:#475569; margin-top:8px;" onclick="clearTrack()">
+          🗑️ Limpiar Trayectoria Guardada
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 4: MANUAL OPERATIVO DIDÁCTICO Y PEDAGÓGICO -->
+    <div class="tab-content" id="tab-manual">
+      <div class="card" style="border-top: 4px solid #0ea5e9;">
+        <div class="card-title">
+          <span>📘 Manual Operativo Didáctico FIBE Terreno</span>
+          <span class="counter-badge" style="border-color:#0ea5e9; color:#38bdf8;">Guía Oficial GRD</span>
+        </div>
+
+        <div style="font-size:0.8rem; color:#cbd5e1; line-height:1.55;">
+          
+          <div style="background:#090d16; border:1px solid #0284c7; padding:10px; border-radius:10px; margin-bottom:12px;">
+            <strong style="color:#38bdf8; font-size:0.85rem;">🎯 Propósito del Levantamiento en Terreno:</strong>
+            <p style="margin-top:4px; font-size:0.75rem;">
+              Esta aplicación web ha sido diseñada para la captura rápida, precisa y <strong>100% Offline (sin internet)</strong> de la Ficha Básica de Emergencia (FIBE) ante catástrofes (inundaciones, desbordes, aluviones) en La Serena.
+            </p>
+          </div>
+
+          <h3 style="color:#2dd4bf; font-size:0.88rem; margin:14px 0 6px 0;">📍 PASO A PASO: OPERATORIA DE ENCUESTADO EN TERRENO</h3>
+          
+          <ol style="padding-left:18px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px;">
+            <li>
+              <strong style="color:#38bdf8;">1. Verificar Folio ID:</strong> Observe el campo <code>🆔 N° Folio / ID FIBE</code>. Viene autogenerado, pero si cuenta con talonario de papel preimpreso, puede modificarlo con el correlativo interno.
+            </li>
+            <li>
+              <strong style="color:#38bdf8;">2. Capturar Ubicación (Módulo 1 - Azul):</strong> Presione <code>📡 CAPTURAR GPS EN VIVO</code>. Si no hay señal, toque directamente la pantalla sobre el predio en el mapa interactivo o ingrese la dirección exacta.
+            </li>
+            <li>
+              <strong style="color:#38bdf8;">3. Registrar Integrantes (Módulo 2 - Teal):</strong> Ingrese el RUT del Jefe/a de Hogar (se formatea solo a <code>12.345.678-K</code>). Presione <code>➕ AGREGAR INTEGRANTE AL HOGAR</code> para añadir cada familiar.
+            </li>
+            <li>
+              <strong style="color:#38bdf8;">4. Alertar Dependencias Médicas (Módulo 3 - Ámbar):</strong> Marque cuidadosamente si hay personas <strong>Electrodependientes</strong> u <strong>Oxígenodependientes</strong>. Esto gatilla prioridad máxima en el sistema municipal.
+            </li>
+            <li>
+              <strong style="color:#38bdf8;">5. Valorar Daños en Vivienda (Módulo 5 - Terracota):</strong> Aplique la escala oficial FIBE del MDSF (de 1. No Afectada a 5. Destruida).
+            </li>
+            <li>
+              <strong style="color:#38bdf8;">6. Evidencia Fotográfica y Firmas (Módulo 7 - Pizarra):</strong> Tome la foto del daño (se estampará el ID, Fecha y GPS sobre la imagen) y recolecte las firmas en la pantalla táctil.
+            </li>
+            <li>
+              <strong style="color:#38bdf8;">7. Guardar Ficha:</strong> Presione <code>💾 GUARDAR FICHA FIBE OFICIAL</code>. Quedará resguardada en el dispositivo.
+            </li>
+          </ol>
+
+          <h3 style="color:#fbbf24; font-size:0.88rem; margin:14px 0 6px 0;">🌟 VENTAJAS Y FUNCIONALIDADES CLAVE</h3>
+          <ul style="padding-left:18px; margin-bottom:12px; display:flex; flex-direction:column; gap:6px;">
+            <li><strong>📶 100% Funcional sin Internet:</strong> Todas las fichas, fotos y firmas se guardan localmente en el teléfono o tablet.</li>
+            <li><strong>🎨 Ergonomía Visual por Módulos:</strong> 7 Módulos temáticos a color facilitan la lectura ágil sin fatiga.</li>
+            <li><strong>💡 Popups de Ayuda (?):</strong> Cada campo complejo posee botones emergentes de orientación.</li>
+            <li><strong>🧭 Trazador de Rutas:</strong> La pestaña Ruta permite registrar el recorrido GPS de las patrullas municipales.</li>
+          </ul>
+
+          <h3 style="color:#ef4444; font-size:0.88rem; margin:14px 0 6px 0;">⚠️ RESTRICCIONES Y PRECAUCIONES</h3>
+          <div style="background:rgba(239, 68, 68, 0.1); border:1px solid #ef4444; padding:10px; border-radius:8px;">
+            <p style="font-size:0.75rem; color:#fca5a5;">
+              <strong>IMPORTANTE:</strong> No borre la memoria caché ni el historial del navegador antes de presionar el botón <strong>"Exportar a Excel / CSV"</strong> o <strong>"Exportar a GeoJSON"</strong> en la pestaña <code>💾 Registros</code> para transferir los datos a la Central Municipal / COE.
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie de Página Ilustrado Municipalidad de La Serena y CIT UAI con Ruteo -->
+    <footer style="text-align: center; font-size: 0.65rem; color: #64748b; margin-top: 15px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.08); width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+      <div style="display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:4px;">
+        <a href="https://laserena.cl/" target="_blank" title="Portal Oficial Municipalidad de La Serena">
+          <img src="https://framework.laserena.cl/img/horizontal-blanco.png" alt="Ilustre Municipalidad de La Serena" style="height: 38px; max-width: 200px; object-fit: contain; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+        </a>
+        <a href="https://cit.uai.cl/" target="_blank" title="Centro de Inteligencia Territorial (CIT-UAI)">
+          <img src="https://cit.uai.cl/wp-content/uploads/2024/11/CIT-15-ANOS-fondo-color.png" alt="Centro de Inteligencia Territorial CIT-UAI" style="height: 38px; max-width: 200px; object-fit: contain; border-radius: 6px; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+        </a>
+      </div>
+      <div>FIBE Terreno Municipal | Estándar Ministerio de Desarrollo Social y Familia (MDSF)</div>
+      <div style="margin-top: 2px;">Desarrollado por <strong>John Treimun</strong> | Centro de Inteligencia Territorial (CIT), Universidad Adolfo Ibáñez</div>
+    </footer>
+
+  </div>
+
+  <!-- SCRIPT ENGINE FIBE COMPLETO -->
+  <script>
+
+    /* ══════════════════════════════════════════════════════════════════════
+       CERTIFICADO DE CONDICIÓN DE HABITABILIDAD — INICIALIZACIÓN DE TABLA
+       Genera las 11 filas de elementos constructivos con radio-buttons
+       Municipalidad de La Serena / Dirección de Obras / Emergencia Temporal Julio 2026
+       ══════════════════════════════════════════════════════════════════════ */
+    var CERT_ELEMENTOS = [
+      'Fundaciones / Asentamientos',
+      'Muros',
+      'Vigas',
+      'Pilares / Columnas',
+      'Losas',
+      'Escaleras',
+      'Techumbres',
+      'Cornisas',
+      'Estanques A.P.',
+      'Balcones',
+      'Espacios Comunes'
+    ];
+
+    function initCertHabitabilidad() {
+      var tbody = document.getElementById('cert-elementos-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      CERT_ELEMENTOS.forEach(function(elem, idx) {
+        var key = 'cert_elem_' + idx;
+        var tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid rgba(194,65,12,0.2)';
+        tr.innerHTML =
+          '<td style="padding:5px 6px; color:#e2e8f0;">' + elem + '</td>' +
+          '<td style="text-align:center; padding:5px 6px;">' +
+            '<input type="radio" name="' + key + '" id="' + key + '_mayor" value="Daño Mayor" style="accent-color:#ef4444; width:16px; height:16px;">' +
+          '</td>' +
+          '<td style="text-align:center; padding:5px 6px;">' +
+            '<input type="radio" name="' + key + '" id="' + key + '_menor" value="Daño Menor" style="accent-color:#fbbf24; width:16px; height:16px;">' +
+          '</td>' +
+          '<td style="text-align:center; padding:5px 6px;">' +
+            '<input type="radio" name="' + key + '" id="' + key + '_ninguno" value="Sin Daño" style="accent-color:#94a3b8; width:16px; height:16px;" checked>' +
+          '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function getCertHabitabilidadData() {
+      // Tipo de inmueble
+      var tipoInm = '';
+      var tipoEls = document.querySelectorAll('input[name="cert_tipo_inmueble"]');
+      tipoEls.forEach(function(el) { if (el.checked) tipoInm = el.value; });
+
+      // Estructura predominante
+      var estructuras = [];
+      ['cert_albanileria','cert_hormigon','cert_acero','cert_madera','cert_adobe'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el && el.checked) estructuras.push(el.value);
+      });
+
+      // Elementos constructivos
+      var elementosDano = {};
+      CERT_ELEMENTOS.forEach(function(elem, idx) {
+        var key = 'cert_elem_' + idx;
+        var sel = document.querySelector('input[name="' + key + '"]:checked');
+        elementosDano[elem] = sel ? sel.value : 'Sin Daño';
+      });
+
+      // Condición de habitabilidad
+      var condHab = '';
+      var habEls = document.querySelectorAll('input[name="cert_habitabilidad"]');
+      habEls.forEach(function(el) { if (el.checked) condHab = el.value; });
+
+      return {
+        cert_tipo_inmueble: tipoInm,
+        cert_estructura_predominante: estructuras.join(', '),
+        cert_elementos_constructivos: elementosDano,
+        cert_condicion_habitabilidad: condHab,
+        cert_observaciones: (document.getElementById('cert_observaciones') || {}).value || '',
+        cert_rut_propietario: (document.getElementById('cert_rut_propietario') || {}).value || ''
+      };
+    }
+
+    /* ══════════════════════════════════════════════════════════════════════ */
+
+    /* SISTEMA DE HELPER POPUPS / TOOLTIPS INTERACTIVOS */
+    var helpTexts = {
+      rut: {
+        title: "🆔 Formato Estándar de RUT / C.I.",
+        content: `
+          <p>Para garantizar una compatibilidad del 100% con las bases de datos municipales y el MDSF, ingrese el RUT con <strong>puntos y guión</strong>:</p>
+          <ul style="margin: 8px 0 8px 18px;">
+            <li>Ejemplo válido: <code>12.345.678-K</code></li>
+            <li>Ejemplo válido: <code>9.876.543-2</code></li>
+          </ul>
+          <p>💡 <em>El sistema formateará automáticamente el número al salir del campo (onBlur). Si la persona es extranjera sin RUT chileno, escriba el número de pasaporte o DNI de origen.</em></p>
+        `
+      },
+      gps: {
+        title: "🎯 Captura de Coordenadas GPS y Mapa",
+        content: `
+          <p>Tiene 3 formas rápidas de capturar las coordenadas de la vivienda en terreno:</p>
+          <ol style="margin: 8px 0 8px 18px;">
+            <li><strong>Botón GPS:</strong> Oprima <code>📡 CAPTURAR GPS EN VIVO</code> con los sensores habilitados.</li>
+            <li><strong>Mapa Interactivo:</strong> Toque directamente la pantalla sobre el terreno o predio inundado.</li>
+            <li><strong>Foto Estampada:</strong> Al tomar la foto de evidencia, se extraerán las coordenadas EXIF automáticamente.</li>
+          </ol>
+        `
+      },
+      ubicacion: {
+        title: "📍 Registro de Ubicación Territorial",
+        content: `
+          <p>Asegúrese de especificar el <strong>Sector o Población</strong> (ej: <code>Las Compañías</code>, <code>La Florida</code>, <code>San Pedro</code>, <code>Valle Elqui</code>) y la dirección con el nombre exacto de la calle o pasaje.</p>
+          <p>Si es zona rural o sin número de casa, escriba <code>s/n</code> o el kilómetro de la ruta en el campo Dirección.</p>
+        `
+      },
+      telefono: {
+        title: "📞 Formato de Teléfono de Contacto",
+        content: `
+          <p>Ingrese el número telefónico de 9 dígitos del jefe o jefa de hogar:</p>
+          <ul style="margin: 8px 0 8px 18px;">
+            <li>Formato preferido: <code>+56 9 1234 5678</code></li>
+            <li>Acepta celulares y teléfonos fijos locales (ej: <code>51 2 123456</code>).</li>
+          </ul>
+        `
+      },
+      necesidades: {
+        title: "♿ Prioridades y Dependencias Vitales",
+        content: `
+          <p>Marque con atención las personas <strong>Electrodependientes</strong> u <strong>Oxígenodependientes</strong>. Estos casos gatillan alertas de prioridad máxima (IPAH Alerta Roja) para despacho inmediato de generadores o asistencia sanitaria municipal.</p>
+        `
+      },
+      vivienda: {
+        title: "🏠 Información de Vivienda y Terreno",
+        content: `
+          <p>Identifique si el sitio es <strong>Propio</strong>, <strong>Arrendado</strong>, <strong>Cedido</strong> o en <strong>Ocupación Irregular</strong> (Campamento/Tomas). Esta información es vital para los subsidios de emergencia del Estado.</p>
+        `
+      },
+      dano: {
+        title: "⚠️ Evaluación Oficial del Daño FIBE",
+        content: `
+          <p>Aplique el criterio técnico del encuestador:</p>
+          <ul style="margin: 8px 0 8px 18px;">
+            <li><strong>1. No Afectada:</strong> Sin daños ni ingreso de agua.</li>
+            <li><strong>2. Poco Afectada:</strong> Anegamiento leve en patio/cocheras, 100% habitable.</li>
+            <li><strong>3. Medianamente Afectada:</strong> Agua ingresó a dormitorios o cocina, pero la estructura está sana.</li>
+            <li><strong>4. Muy Afectada:</strong> Inhabitable temporalmente por lodo o daño estructural severo.</li>
+            <li><strong>5. Destruida:</strong> Colapso total o arrastrada por cauce/aluvión.</li>
+          </ul>
+        `
+      },
+      firmas: {
+        title: "✒️ Consentimiento y Firma Digital",
+        content: `
+          <p>De acuerdo al D.S N°1434 de 2017 del MDSF, el encuestado y el encuestador deben firmar digitalmente en la pantalla táctil del dispositivo móvil antes de guardar la ficha.</p>
+        `
+      },
+      folio: {
+        title: "🆔 Folio o Identificador de Ficha FIBE",
+        content: `
+          <p>El código <strong>ID FIBE</strong> se autogenera con formato estándar <code>FIBE-AAAAMMDD-HHMMSS</code> (ej: <code>FIBE-20260724-143015</code>) para garantizar un identificador único e irrepetible por ficha.</p>
+          <p>💡 <em>Si su municipio o el Ministerio utiliza un talonario preimpreso o código de correlativo interno, puede editar libremente este campo con el número de folio oficial de papel.</em></p>
+        `
+      }
+    };
+
+    function scrollToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* Mostrar / Ocultar botón flotante al hacer scroll hacia abajo */
+    window.addEventListener('scroll', function() {
+      var btn = document.getElementById('btn-scroll-top');
+      if (!btn) return;
+      if (window.scrollY > 220) {
+        btn.classList.add('visible');
+      } else {
+        btn.classList.remove('visible');
+      }
+    });
+
+    function showHelp(topicKey) {
+      var modal = document.getElementById('help-modal');
+      var titleEl = document.getElementById('modal-title');
+      var contentEl = document.getElementById('modal-content');
+      var info = helpTexts[topicKey];
+
+      if (info && modal) {
+        titleEl.innerHTML = info.title;
+        contentEl.innerHTML = info.content;
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeHelpModal() {
+      var modal = document.getElementById('help-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    /* FORMATEADORES AUTOMÁTICOS */
+    function formatRutInput(input) {
+      if (!input || !input.value) return;
+      var raw = input.value.replace(/[^0-9kK]/g, '').toUpperCase();
+      if (raw.length < 2) return;
+      var body = raw.slice(0, -1);
+      var dv = raw.slice(-1);
+      
+      // Aplicar formato 12.345.678-K
+      var formatted = body.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + dv;
+      input.value = formatted;
+    }
+
+    function formatPhoneInput(input) {
+      if (!input || !input.value) return;
+      var raw = input.value.replace(/[^0-9]/g, '');
+      if (raw.length === 9 && raw.startsWith('9')) {
+        input.value = "+56 9 " + raw.substring(1, 5) + " " + raw.substring(5);
+      }
+    }
+
+    /* ENGINE EXIF STANDALONE UNIFIED */
+    (function() {
+      var EXIF = function(obj) {
+        if (obj instanceof EXIF) return obj;
+        if (!(this instanceof EXIF)) return new EXIF(obj);
+        this.EXIFwrapped = obj;
+      };
+      window['EXIF'] = EXIF;
+
+      var ExifTags = EXIF.Tags = {
+        0x010E : 'ImageDescription', 0x010F : 'Make', 0x0110 : 'Model',
+        0x013B : 'Artist', 0x9003 : 'DateTimeOriginal', 0x9286 : 'UserComment',
+        0x8769 : 'ExifIFDPointer', 0x8825 : 'GPSInfoIFDPointer'
+      };
+
+      var GPSTags = EXIF.GPSTags = {
+        0x0001 : 'GPSLatitudeRef', 0x0002 : 'GPSLatitude',
+        0x0003 : 'GPSLongitudeRef', 0x0004 : 'GPSLongitude'
+      };
+
+      function readTags(file, tiffStart, dirStart, strings, bigEnd) {
+        var entries = file.getUint16(dirStart, !bigEnd), tags = {}, entryOffset, tag, i;
+        for (i=0; i<entries; i++) {
+          entryOffset = dirStart + 2 + i*12;
+          tag = strings[file.getUint16(entryOffset, !bigEnd)];
+          if (tag) tags[tag] = readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd);
+        }
+        return tags;
+      }
+
+      function readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd) {
+        var type = file.getUint16(entryOffset+2, !bigEnd),
+            numValues = file.getUint32(entryOffset+4, !bigEnd),
+            valueOffset = file.getUint32(entryOffset+8, !bigEnd) + tiffStart,
+            offset, vals, n, numerator, denominator;
+
+        switch (type) {
+          case 2:
+            offset = numValues > 4 ? valueOffset : (entryOffset + 8);
+            var str = '';
+            for (n=0; n<numValues-1; n++) {
+              var c = file.getUint8(offset + n);
+              if (c === 0) break;
+              str += String.fromCharCode(c);
+            }
+            return str;
+          case 5:
+            if (numValues == 1) {
+              numerator = file.getUint32(valueOffset, !bigEnd);
+              denominator = file.getUint32(valueOffset+4, !bigEnd);
+              return numerator / denominator;
+            } else {
+              vals = [];
+              for (n=0; n<numValues; n++) {
+                numerator = file.getUint32(valueOffset + 8*n, !bigEnd);
+                denominator = file.getUint32(valueOffset + 4 + 8*n, !bigEnd);
+                vals[n] = numerator / denominator;
+              }
+              return vals;
+            }
+        }
+      }
+
+      function findEXIFinJPEG(file) {
+        var dataView = new DataView(file);
+        if ((dataView.getUint8(0) != 0xFF) || (dataView.getUint8(1) != 0xD8)) return false;
+        var offset = 2, length = file.byteLength, marker;
+        while (offset < length) {
+          if (dataView.getUint8(offset) != 0xFF) return false;
+          marker = dataView.getUint8(offset + 1);
+          if (marker == 225) {
+            return readEXIFData(dataView, offset + 4, dataView.getUint16(offset + 2) - 2);
+          } else {
+            offset += 2 + dataView.getUint16(offset + 2);
+          }
+        }
+      }
+
+      function readEXIFData(file, start, length) {
+        if (getStringFromDB(file, start, 4) != 'Exif') return false;
+        var bigEnd, tiffOffset = start + 6;
+        if (file.getUint16(tiffOffset) == 0x4949) bigEnd = false;
+        else if (file.getUint16(tiffOffset) == 0x4D4D) bigEnd = true;
+        else return false;
+
+        if (file.getUint16(tiffOffset + 2, !bigEnd) != 0x002A) return false;
+        var firstIFDOffset = file.getUint32(tiffOffset + 4, !bigEnd);
+        if (firstIFDOffset < 0x00000008) return false;
+
+        var tags = readTags(file, tiffOffset, tiffOffset + firstIFDOffset, ExifTags, bigEnd);
+        if (tags.ExifIFDPointer) {
+          var exifData = readTags(file, tiffOffset, tiffOffset + tags.ExifIFDPointer, ExifTags, bigEnd);
+          for (var tag in exifData) tags[tag] = exifData[tag];
+        }
+        if (tags.GPSInfoIFDPointer) {
+          var gpsData = readTags(file, tiffOffset, tiffOffset + tags.GPSInfoIFDPointer, GPSTags, bigEnd);
+          for (var gtag in gpsData) tags[gtag] = gtag in gpsData ? gpsData[gtag] : null;
+        }
+        return tags;
+      }
+
+      function getStringFromDB(buffer, start, length) {
+        var outStr = '';
+        for (var n = start; n < start + length; n++) outStr += String.fromCharCode(buffer.getUint8(n));
+        return outStr;
+      }
+
+      EXIF.getData = function(img, callback) {
+        if (window.FileReader && (img instanceof Blob || img instanceof File)) {
+          var fileReader = new FileReader();
+          fileReader.onload = function(e) {
+            img.exifdata = findEXIFinJPEG(e.target.result) || {};
+            if (callback) callback.call(img);
+          };
+          fileReader.readAsArrayBuffer(img);
+        } else {
+          if (callback) callback.call(img);
+        }
+      };
+
+      EXIF.getTag = function(img, tag) {
+        return (img && img.exifdata) ? img.exifdata[tag] : null;
+      };
+    })();
+
+    /* VARIABLES DE ESTADO Y MOTOR DE MAPA OFFLINE ROBUSTO */
+    var currentGPS = { lat: "N/A", lng: "N/A", acc: "N/A", fuente: "Ninguna" };
+    var photoBase64 = null;
+    var rawPhotoImg = null;
+    var activeGpsWatch = null;
+
+    var mapInstance = null;
+    var mapMarker = null;
+    var osmLayer = null;
+    var satLayer = null;
+    var googleSatLayer = null;
+
+    function getStorageItem(key, fallback) {
+      try {
+        var v = localStorage.getItem(key);
+        return v ? v : fallback;
+      } catch(e) { return fallback; }
+    }
+
+    function setStorageItem(key, val) {
+      try { localStorage.setItem(key, val); } catch(e) {}
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+    window.onload = function() {
+      var today = new Date().toISOString().split('T')[0];
+      if (document.getElementById('fecha_evento')) document.getElementById('fecha_evento').value = today;
+      if (document.getElementById('fecha_encuestaje')) document.getElementById('fecha_encuestaje').value = today;
+      if (document.getElementById('fibe_id_input')) document.getElementById('fibe_id_input').value = generateFibeID();
+
+      initInteractiveMap();
+      requestGPSPermissions();
+      addHouseholdMember(); // Inicializar con 1 integrante por defecto (Jefe/a Hogar)
+      initSignaturePads();
+      updateRecordCount();
+      updateLocationBanner();
+      
+      // Escuchar cambios en el formulario para actualizar el avance %
+      document.addEventListener('input', updateFormProgress);
+      document.addEventListener('change', updateFormProgress);
+      updateFormProgress();
+    };
+
+    function updateFormProgress() {
+      var totalSteps = 8;
+      var completedSteps = 0;
+
+      // 1. Ubicación GPS o Dirección
+      if (currentGPS.lat !== "N/A" || (document.getElementById('direccion') && document.getElementById('direccion').value.trim() !== '')) completedSteps++;
+      
+      // 2. Jefe de Hogar RUT o Nombre
+      var members = getHouseholdMembersData();
+      if (members.length > 0 && (members[0].rut !== '' || members[0].nombres !== '')) completedSteps++;
+
+      // 3. Salud y Necesidades
+      var depChks = document.querySelectorAll('.dep-chk:checked, .cuidado-chk:checked, .prio-chk:checked');
+      if (depChks.length > 0) completedSteps++;
+
+      // 4. Datos Vivienda
+      if (document.getElementById('tipo_vivienda') && document.getElementById('tipo_vivienda').value !== '') completedSteps++;
+
+      // 5. Daño FIBE
+      if (document.getElementById('nivel_dano_vivienda') && document.getElementById('nivel_dano_vivienda').value !== '') completedSteps++;
+
+      // 6. Foto o EXIF
+      if (photoBase64 !== null) completedSteps++;
+
+      // 7. Firma Encuestado
+      if (sigCanvas1 && isCanvasSigned(sigCanvas1)) completedSteps++;
+
+      // 8. Firma Encuestador
+      if (sigCanvas2 && isCanvasSigned(sigCanvas2)) completedSteps++;
+
+      var pct = Math.round((completedSteps / totalSteps) * 100);
+      var fillEl = document.getElementById('progress-bar-fill');
+      var valEl = document.getElementById('progress-percent-val');
+      if (fillEl) fillEl.style.width = pct + "%";
+      if (valEl) valEl.innerText = pct + "% COMPLETO";
+    }
+
+    function isCanvasSigned(canvas) {
+      var ctx = canvas.getContext('2d');
+      var pixelBuffer = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+      return pixelBuffer.some(color => color !== 0 && color !== 0xffffffff);
+    }
+
+    function initInteractiveMap() {
+      if (typeof L === 'undefined') return;
+      var defaultLat = -29.9027; // La Serena
+      var defaultLng = -71.2520;
+
+      try {
+        mapInstance = L.map('interactive-map', { maxZoom: 19, minZoom: 9 }).setView([defaultLat, defaultLng], 13);
+        
+        // Capas Tile con Fallback Offline por mosaico pre-renderizado SVG para zonas de desastre sin señal
+        osmLayer = createOfflineTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', '© OpenStreetMap | La Serena');
+        satLayer = createOfflineTileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', '© Esri Satélite HD');
+        googleSatLayer = createOfflineTileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', '© Google Satellite Híbrido', ['0','1','2','3']);
+
+        osmLayer.addTo(mapInstance);
+
+        mapInstance.on('click', function(e) {
+          var lat = e.latlng.lat.toFixed(6);
+          var lng = e.latlng.lng.toFixed(6);
+          if (mapMarker) mapInstance.removeLayer(mapMarker);
+          mapMarker = L.marker([lat, lng]).addTo(mapInstance);
+          applyGPSCoordinates(lat, lng, 1, "Selección en Mapa Interactivo");
+          showToast("📍 Predio fijado: " + lat + ", " + lng);
+        });
+      } catch(e) {}
+    }
+
+    function createOfflineTileLayer(urlPattern, attributionText, subdomainsArr) {
+      var layerOpts = { maxZoom: 19, maxNativeZoom: 18, attribution: attributionText };
+      if (subdomainsArr) layerOpts.subdomains = subdomainsArr;
+
+      var layer = L.tileLayer(urlPattern, layerOpts);
+      layer.createTile = function(coords, done) {
+        var tile = document.createElement('img');
+        tile.alt = "";
+        tile.onload = function() { done(null, tile); };
+        tile.onerror = function() {
+          tile.onerror = null;
+          tile.src = getLaSerenaOfflineTileURI(coords);
+          done(null, tile);
+        };
+        tile.src = this.getTileUrl(coords);
+        return tile;
+      };
+      return layer;
+    }
+
+    function getLaSerenaOfflineTileURI(coords) {
+      var n = Math.pow(2, coords.z);
+      var lonDeg = (coords.x / n) * 360 - 180;
+      var latRad = Math.atan(Math.sinh(Math.PI * (1 - 2 * coords.y / n)));
+      var latDeg = latRad * 180 / Math.PI;
+
+      // Generador vectorial SVG Dinámico de Resguardo Cartográfico para La Serena
+      var sectorTag = "LA SERENA URBANO";
+      if (latDeg > -29.89 && lonDeg > -71.26) sectorTag = "LAS COMPAÑÍAS / RÍO ELQUI";
+      else if (latDeg < -29.93 && lonDeg > -71.24) sectorTag = "EL MILAGRO / LA FLORIDA";
+      else if (latDeg > -29.87 && lonDeg < -71.27) sectorTag = "CALETA SAN PEDRO";
+      else if (latDeg < -29.95 && lonDeg > -71.20) sectorTag = "CERRO GRANDE / SAN PEDRO NOLASCO";
+
+      var svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+        <rect width="256" height="256" fill="#0f172a"/>
+        <path d="M 0,128 L 256,128" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+        <path d="M 128,0 L 128,256" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+        <circle cx="128" cy="128" r="40" fill="none" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="3,3"/>
+        <text x="12" y="235" fill="#38bdf8" font-size="8" font-family="sans-serif" font-weight="bold">🗺️ BASEMAP OFFLINE MUNICIPAL</text>
+        <text x="12" y="246" fill="#94a3b8" font-size="7" font-family="sans-serif">${sectorTag}</text>
+      </svg>`;
+
+      return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgContent)));
+    }
+
+    function switchMapLayer(type) {
+      if (!mapInstance) return;
+      if (type === 'osm') {
+        mapInstance.removeLayer(satLayer);
+        mapInstance.removeLayer(googleSatLayer);
+        osmLayer.addTo(mapInstance);
+      } else if (type === 'sat') {
+        mapInstance.removeLayer(osmLayer);
+        mapInstance.removeLayer(googleSatLayer);
+        satLayer.addTo(mapInstance);
+      } else if (type === 'google') {
+        mapInstance.removeLayer(osmLayer);
+        mapInstance.removeLayer(satLayer);
+        googleSatLayer.addTo(mapInstance);
+      }
+    }
+
+    function resetMapView() {
+      if (!mapInstance) return;
+      mapInstance.setView([-29.9027, -71.2520], 13);
+      if (mapInstance) mapInstance.invalidateSize();
+      showToast("🎯 Vista del mapa reajustada a La Serena");
+    }
+
+    function clearMapMarker() {
+      if (mapMarker && mapInstance) {
+        mapInstance.removeLayer(mapMarker);
+        mapMarker = null;
+      }
+      currentGPS.lat = "N/A";
+      currentGPS.lng = "N/A";
+      currentGPS.fuente = "Punto Eliminado";
+      
+      if (document.getElementById('manual_lat')) document.getElementById('manual_lat').value = '';
+      if (document.getElementById('manual_lng')) document.getElementById('manual_lng').value = '';
+      
+      var gpsLabel = document.getElementById('gps-coords');
+      if (gpsLabel) gpsLabel.innerText = "Estado GPS: Esperando captura...";
+      
+      updateLocationBanner();
+      showToast("🧹 Punto eliminado del mapa");
+    }
+
+    function requestGPSPermissions() {
+      var gpsLabel = document.getElementById('gps-coords');
+      if (!navigator.geolocation) {
+        if (gpsLabel) gpsLabel.innerText = "GPS no soportado en este navegador";
+        return;
+      }
+      if (activeGpsWatch) navigator.geolocation.clearWatch(activeGpsWatch);
+      activeGpsWatch = navigator.geolocation.watchPosition(
+        function(pos) {
+          applyGPSCoordinates(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, "GPS Navegador");
+        },
+        function(err) {
+          if (gpsLabel) gpsLabel.innerText = "⚠️ Esperando señal GPS... Toca el mapa o ingresa dirección.";
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+
+    function applyGPSCoordinates(latNum, lngNum, accNum, fuenteName) {
+      var latStr = parseFloat(latNum).toFixed(6);
+      var lngStr = parseFloat(lngNum).toFixed(6);
+
+      currentGPS.lat = latStr;
+      currentGPS.lng = lngStr;
+      currentGPS.acc = accNum ? parseFloat(accNum).toFixed(0) : "N/A";
+      currentGPS.fuente = fuenteName;
+
+      if (document.getElementById('manual_lat')) document.getElementById('manual_lat').value = latStr;
+      if (document.getElementById('manual_lng')) document.getElementById('manual_lng').value = lngStr;
+
+      if (mapInstance && typeof L !== 'undefined') {
+        var nLat = parseFloat(latNum);
+        var nLng = parseFloat(lngNum);
+        if (!isNaN(nLat) && !isNaN(nLng)) {
+          if (mapMarker) mapInstance.removeLayer(mapMarker);
+          mapMarker = L.marker([nLat, nLng]).addTo(mapInstance);
+          mapInstance.setView([nLat, nLng], 15);
+        }
+      }
+
+      var gpsLabel = document.getElementById('gps-coords');
+      if (gpsLabel) gpsLabel.innerText = "🟢 COORDENADAS: " + latStr + ", " + lngStr + " (" + fuenteName + ")";
+      updateLocationBanner();
+    }
+
+    function updateManualGPS() {
+      var latVal = document.getElementById('manual_lat').value.trim();
+      var lngVal = document.getElementById('manual_lng').value.trim();
+      if (latVal && lngVal) {
+        currentGPS.lat = latVal;
+        currentGPS.lng = lngVal;
+        currentGPS.acc = "Manual";
+        currentGPS.fuente = "Ingreso Manual";
+      }
+      updateLocationBanner();
+    }
+
+    function updateLocationBanner() {
+      var banner = document.getElementById('location-summary-banner');
+      if (!banner) return;
+
+      var latInp = document.getElementById('manual_lat') ? document.getElementById('manual_lat').value.trim() : '';
+      var lngInp = document.getElementById('manual_lng') ? document.getElementById('manual_lng').value.trim() : '';
+      var dirVal = document.getElementById('direccion') ? document.getElementById('direccion').value.trim() : '';
+
+      if (latInp !== '' && lngInp !== '') {
+        banner.className = "location-summary-banner ok";
+        banner.innerHTML = "🟢 COORDENADAS RECONOCIDAS: Lat " + latInp + " | Lng " + lngInp;
+      } else if (dirVal !== '') {
+        banner.className = "location-summary-banner ok";
+        banner.innerHTML = "📍 DIRECCIÓN REGISTRADA: " + dirVal;
+      } else {
+        banner.className = "location-summary-banner";
+        banner.innerHTML = "⚠️ UBIQUE EL LUGAR: Toma una foto, activa GPS o ingresa dirección arriba";
+      }
+    }
+
+    /* MANEJO DINÁMICO DE INTEGRANTES DEL HOGAR (MÓDULO 2 EN 4 SUB-SECCIONES TARJETA) */
+    var memberCount = 0;
+    function addHouseholdMember() {
+      memberCount++;
+      var container = document.getElementById('members-container');
+      if (!container) return;
+
+      var card = document.createElement('div');
+      card.className = 'member-card-box';
+      card.id = 'member-card-' + memberCount;
+      card.style.cssText = 'background:#090d16; border:1px solid #0d9488; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px; box-shadow:0 3px 8px rgba(0,0,0,0.3);';
+
+      card.innerHTML = `
+        <!-- ENCABEZADO DE TARJETA INTEGRANTE -->
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:6px;">
+          <span style="font-weight:800; color:#2dd4bf; font-size:0.82rem;">
+            👤 Integrante N° ${memberCount} ${memberCount === 1 ? '<span style="color:#f59e0b; font-size:0.7rem; margin-left:4px;">(Jefe/a de Hogar)</span>' : ''}
+          </span>
+          ${memberCount > 1 ? `<button type="button" class="btn-del-member" style="padding:3px 8px; font-size:0.7rem;" onclick="removeHouseholdMember(${memberCount})">🗑️ Eliminar</button>` : ''}
+        </div>
+
+        <!-- SUB-SECCIÓN 1: Identificación Personal -->
+        <div style="background:#0f172a; padding:8px; border-radius:8px; border:1px solid #1e293b;">
+          <div style="font-size:0.68rem; font-weight:800; color:#2dd4bf; text-transform:uppercase; margin-bottom:6px;">1. Identificación Personal</div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div>
+              <label style="font-size:0.7rem;">RUT / C.I.</label>
+              <input type="text" placeholder="12.345.678-K" class="m-rut" onblur="formatRutInput(this)">
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">Nacionalidad</label>
+              <select class="m-nac">
+                <option value="CH" selected>Chile (CH)</option>
+                <option value="EXT">Extranjero/a (EXT)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label style="font-size:0.7rem;">Nombre(s)</label>
+              <input type="text" placeholder="Nombres" class="m-nombre">
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">1er Apellido</label>
+              <input type="text" placeholder="Primer apellido" class="m-ap1">
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">2do Apellido</label>
+              <input type="text" placeholder="Segundo apellido" class="m-ap2">
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-SECCIÓN 2: Demografía y Parentesco -->
+        <div style="background:#0f172a; padding:8px; border-radius:8px; border:1px solid #1e293b;">
+          <div style="font-size:0.68rem; font-weight:800; color:#2dd4bf; text-transform:uppercase; margin-bottom:6px;">2. Demografía y Parentesco</div>
+          <div class="grid-3">
+            <div>
+              <label style="font-size:0.7rem;">Sexo</label>
+              <select class="m-sexo">
+                <option value="F">Femenino (F)</option>
+                <option value="M" selected>Masculino (M)</option>
+                <option value="Otro">Otro</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">Edad (Años)</label>
+              <input type="number" value="30" min="0" max="110" class="m-edad">
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">Parentesco</label>
+              <select class="m-parentesco">
+                <option value="Jefatura hogar" ${memberCount === 1 ? 'selected' : ''}>Jefatura hogar</option>
+                <option value="Cónyuge/Pareja">Cónyuge / Pareja</option>
+                <option value="Hijo/a">Hijo / Hija</option>
+                <option value="Padre/Madre">Padre / Madre</option>
+                <option value="Nieto/a">Nieto / Nieta</option>
+                <option value="Otro familiar">Otro familiar</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-SECCIÓN 3: Educación y Situación Laboral -->
+        <div style="background:#0f172a; padding:8px; border-radius:8px; border:1px solid #1e293b;">
+          <div style="font-size:0.68rem; font-weight:800; color:#2dd4bf; text-transform:uppercase; margin-bottom:6px;">3. Educación y Empleo</div>
+          <div class="grid-3" style="margin-bottom:6px;">
+            <div>
+              <label style="font-size:0.7rem;">¿Estudia?</label>
+              <select class="m-estudia"><option value="No" selected>No</option><option value="Si">Sí</option></select>
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">¿Trabaja?</label>
+              <select class="m-trabaja"><option value="Si" selected>Sí</option><option value="No">No</option></select>
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">¿Perdió Trab.?</label>
+              <select class="m-perdida"><option value="No" selected>No</option><option value="Si">Sí</option></select>
+            </div>
+          </div>
+          <div>
+            <label style="font-size:0.7rem;">Rubro Laboral Principal</label>
+            <select class="m-rubro">
+              <option value="0. No aplica">0. No aplica / Sin empleo</option>
+              <option value="1. Agrícola/Caza">1. Agrícola / Pesca / Caza</option>
+              <option value="3. Industria">3. Industria Manufacturera</option>
+              <option value="5. Construcción">5. Construcción</option>
+              <option value="6. Comercio" selected>6. Comercio / Ventas</option>
+              <option value="8. Servicio Público">8. Servicio Público / Educación / Salud</option>
+              <option value="10. Jubilado">10. Jubilado / Pensionado</option>
+              <option value="11. Otros">11. Otros Rubros</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- SUB-SECCIÓN 4: Salud y Cuidados Especiales -->
+        <div style="background:#0f172a; padding:8px; border-radius:8px; border:1px solid #1e293b;">
+          <div style="font-size:0.68rem; font-weight:800; color:#2dd4bf; text-transform:uppercase; margin-bottom:6px;">4. Salud y Cuidados Especiales</div>
+          <div class="grid-2">
+            <div>
+              <label style="font-size:0.7rem;">¿Presenta Discapacidad?</label>
+              <select class="m-discap"><option value="No" selected>No</option><option value="Si">Sí</option></select>
+            </div>
+            <div>
+              <label style="font-size:0.7rem;">¿Presenta Dependencia?</label>
+              <select class="m-dep"><option value="No" selected>No</option><option value="Si">Sí</option></select>
+            </div>
+          </div>
+        </div>
+      `;
+
+      container.appendChild(card);
+      if (document.getElementById('members-count')) document.getElementById('members-count').innerText = memberCount;
+    }
+
+    function removeHouseholdMember(id) {
+      var card = document.getElementById('member-card-' + id);
+      if (card) {
+        card.remove();
+        var cards = document.querySelectorAll('.member-card-box');
+        if (document.getElementById('members-count')) document.getElementById('members-count').innerText = cards.length;
+      }
+    }
+
+    function getHouseholdMembersData() {
+      var cards = document.querySelectorAll('.member-card-box');
+      var members = [];
+      cards.forEach(function(card, idx) {
+        members.push({
+          n: idx + 1,
+          rut: card.querySelector('.m-rut') ? card.querySelector('.m-rut').value : '',
+          nombres: card.querySelector('.m-nombre') ? card.querySelector('.m-nombre').value : '',
+          apellido1: card.querySelector('.m-ap1') ? card.querySelector('.m-ap1').value : '',
+          apellido2: card.querySelector('.m-ap2') ? card.querySelector('.m-ap2').value : '',
+          nacionalidad: card.querySelector('.m-nac') ? card.querySelector('.m-nac').value : 'CH',
+          sexo: card.querySelector('.m-sexo') ? card.querySelector('.m-sexo').value : 'M',
+          edad: card.querySelector('.m-edad') ? card.querySelector('.m-edad').value : 0,
+          estudia: card.querySelector('.m-estudia') ? card.querySelector('.m-estudia').value : 'No',
+          trabaja: card.querySelector('.m-trabaja') ? card.querySelector('.m-trabaja').value : 'No',
+          perdida_trabajo: card.querySelector('.m-perdida') ? card.querySelector('.m-perdida').value : 'No',
+          rubro: card.querySelector('.m-rubro') ? card.querySelector('.m-rubro').value : '',
+          discapacidad: card.querySelector('.m-discap') ? card.querySelector('.m-discap').value : 'No',
+          dependencia: card.querySelector('.m-dep') ? card.querySelector('.m-dep').value : 'No',
+          parentesco: card.querySelector('.m-parentesco') ? card.querySelector('.m-parentesco').value : 'Jefatura hogar'
+        });
+      });
+      return members;
+    }
+
+    /* MANEJO DE FIRMAS CANVAS */
+    var sigCanvas1, sigCanvas2, ctx1, ctx2;
+    var drawing1 = false, drawing2 = false;
+
+    function initSignaturePads() {
+      sigCanvas1 = document.getElementById('sig-encuestado');
+      sigCanvas2 = document.getElementById('sig-encuestador');
+      if (!sigCanvas1 || !sigCanvas2) return;
+
+      ctx1 = sigCanvas1.getContext('2d');
+      ctx2 = sigCanvas2.getContext('2d');
+
+      setupCanvasEvents(sigCanvas1, ctx1, function(val) { drawing1 = val; });
+      setupCanvasEvents(sigCanvas2, ctx2, function(val) { drawing2 = val; });
+    }
+
+    function setupCanvasEvents(canvas, ctx, setDrawing) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0284c7'; // Trazo Azul Marino Oficial Contrastado
+
+      function getPos(e) {
+        var rect = canvas.getBoundingClientRect();
+        var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      canvas.addEventListener('mousedown', function(e) { setDrawing(true); ctx.beginPath(); var p = getPos(e); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('mousemove', function(e) { if (ctx) { var p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); } });
+      canvas.addEventListener('mouseup', function() { setDrawing(false); });
+      
+      canvas.addEventListener('touchstart', function(e) { e.preventDefault(); setDrawing(true); ctx.beginPath(); var p = getPos(e); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('touchmove', function(e) { e.preventDefault(); var p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      canvas.addEventListener('touchend', function(e) { e.preventDefault(); setDrawing(false); });
+    }
+
+    function clearSignature(canvasId) {
+      var canvas = document.getElementById(canvasId);
+      if (canvas) {
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.beginPath();
+        showToast("🧹 Lienzo de firma borrado");
+      }
+    }
+
+    /* MANEJO DE FOTO CON EXIF Y ESTAMPA */
+    function handlePhoto(input) {
+      if (!input.files || !input.files[0]) return;
+      var file = input.files[0];
+      var status = document.getElementById('photo-status');
+      if (status) { status.innerText = "⏳ Procesando metadatos de la foto..."; status.style.display = 'block'; }
+
+      EXIF.getData(file, function() {
+        var lat = EXIF.getTag(this, "GPSLatitude");
+        var latRef = EXIF.getTag(this, "GPSLatitudeRef");
+        var lng = EXIF.getTag(this, "GPSLongitude");
+        var lngRef = EXIF.getTag(this, "GPSLongitudeRef");
+
+        if (lat && lng && Array.isArray(lat) && Array.isArray(lng)) {
+          var latDec = (lat[0] + (lat[1] / 60) + (lat[2] / 3600)) * (latRef === 'S' || latRef === 's' ? -1 : 1);
+          var lngDec = (lng[0] + (lng[1] / 60) + (lng[2] / 3600)) * (lngRef === 'W' || lngRef === 'w' ? -1 : 1);
+          applyGPSCoordinates(latDec, lngDec, 5, "EXIF Foto Terreno");
+          showToast("📸 Coordenadas EXIF: " + latDec.toFixed(6) + ", " + lngDec.toFixed(6));
+        }
+
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          var img = new Image();
+          img.onload = function() {
+            rawPhotoImg = img;
+            drawPhotoStamp();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function drawPhotoStamp() {
+      if (!rawPhotoImg) return;
+      var canvas = document.createElement('canvas');
+      var width = rawPhotoImg.width, height = rawPhotoImg.height, maxDim = 768; // Compresión Inteligente Terreno
+
+      if (width > height) { if (width > maxDim) { height = Math.round((height * maxDim) / width); width = maxDim; } }
+      else { if (height > maxDim) { width = Math.round((width * maxDim) / height); height = maxDim; } }
+
+      canvas.width = width; canvas.height = height;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(rawPhotoImg, 0, 0, width, height);
+
+      var bannerH = Math.max(32, Math.round(height * 0.08));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillRect(0, height - bannerH, width, bannerH);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold " + Math.max(11, Math.round(width / 32)) + "px monospace";
+      var currentID = document.getElementById('fibe_id_input') ? document.getElementById('fibe_id_input').value.trim() : "FIBE-GRD";
+      var stampText = "📍 " + currentID + " | GPS: " + (currentGPS.lat !== "N/A" ? currentGPS.lat + ", " + currentGPS.lng : "La Serena") + " | " + new Date().toLocaleDateString('es-CL');
+      ctx.fillText(stampText, 10, height - (bannerH / 3));
+
+      photoBase64 = canvas.toDataURL('image/jpeg', 0.65); // Peso final ultraliviano < 250KB
+      var preview = document.getElementById('photo-preview');
+      if (preview) { preview.src = photoBase64; preview.style.display = 'block'; }
+      var status = document.getElementById('photo-status');
+      if (status) { status.innerText = "📸 Foto Estampada y Comprimida (Ultraliviana)"; status.style.display = 'block'; }
+    }
+
+    /* SCROLL SUAVE A MÓDULOS DE FICHA */
+    function scrollToModule(modId) {
+      var el = document.getElementById(modId);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      var btns = document.querySelectorAll('.subtab-btn');
+      btns.forEach(b => b.classList.remove('active'));
+      if (event && event.target) event.target.classList.add('active');
+    }
+
+    function switchTab(tabName) {
+      var btns = document.querySelectorAll('.tab-btn');
+      var contents = document.querySelectorAll('.tab-content');
+      btns.forEach(b => b.classList.remove('active'));
+      contents.forEach(c => c.classList.remove('active'));
+
+      var targetContent = document.getElementById('tab-' + tabName);
+      if (targetContent) {
+        targetContent.classList.add('active');
+      }
+
+      // Marcar botón activo según onclick
+      btns.forEach(b => {
+        if (b.getAttribute('onclick') && b.getAttribute('onclick').indexOf("'" + tabName + "'") !== -1) {
+          b.classList.add('active');
+        }
+      });
+
+      if (tabName === 'records') {
+        loadRecordsList();
+      }
+    }
+
+    function generateFibeID() {
+      var d = new Date();
+      return "FIBE-" + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "-" + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+    }
+
+    /* GUARDAR FICHA FIBE OFICIAL */
+    function saveRecord() {
+      var latVal = document.getElementById('manual_lat') ? document.getElementById('manual_lat').value.trim() : '';
+      var lngVal = document.getElementById('manual_lng') ? document.getElementById('manual_lng').value.trim() : '';
+      var dirVal = document.getElementById('direccion') ? document.getElementById('direccion').value.trim() : '';
+
+      if (latVal && lngVal) { currentGPS.lat = latVal; currentGPS.lng = lngVal; }
+
+      if (currentGPS.lat === "N/A" && dirVal === '' && !photoBase64) {
+        alert("⚠️ ATENCIÓN: Debe ingresar coordenadas GPS, la dirección o tomar una foto para guardar.");
+        return;
+      }
+
+      var members = getHouseholdMembersData();
+      var jefeMember = members.length > 0 ? members[0] : {};
+
+      var userFibeID = document.getElementById('fibe_id_input') && document.getElementById('fibe_id_input').value.trim() !== '' 
+        ? document.getElementById('fibe_id_input').value.trim() 
+        : generateFibeID();
+
+      var record = {
+        fibe_id: userFibeID,
+        fecha_evento: document.getElementById('fecha_evento').value,
+        fecha_encuestaje: document.getElementById('fecha_encuestaje').value,
+        nombre_emergencia: document.getElementById('nombre_emergencia').value,
+        
+        // Módulo 1: Ubicación
+        lat: currentGPS.lat,
+        lng: currentGPS.lng,
+        region: document.getElementById('region').value,
+        comuna: document.getElementById('comuna').value,
+        localidad: document.getElementById('localidad').value,
+        sector: document.getElementById('sector').value,
+        unidad_vecinal: document.getElementById('unidad_vecinal').value,
+        zona_vivienda: document.getElementById('zona_vivienda').value,
+        direccion: document.getElementById('direccion').value,
+        num_casa: document.getElementById('num_casa').value,
+        depto: document.getElementById('depto').value,
+        block: document.getElementById('block').value,
+        telefono1: document.getElementById('telefono1').value,
+        telefono2: document.getElementById('telefono2').value,
+
+        // Módulo 2: Composición del Hogar
+        cant_integrantes: members.length,
+        cant_embarazadas: document.getElementById('cant_embarazadas').value,
+        cant_cronicos: document.getElementById('cant_cronicos').value,
+        nombre_jefe: (jefeMember.nombres || '') + ' ' + (jefeMember.apellido1 || ''),
+        rut_jefe: jefeMember.rut || '',
+        integrantes_detalle: members,
+
+        // Módulo 3: Necesidades Especiales
+        cuidados_especiales: getCheckedValues('.cuidado-chk'),
+        dependencias_medicas: getCheckedValues('.dep-chk'),
+        necesidades_prioritarias: getCheckedValues('.prio-chk'),
+
+        // Módulo 4: Vivienda
+        tipo_vivienda: document.getElementById('tipo_vivienda').value,
+        ocupacion_sitio: document.getElementById('ocupacion_sitio').value,
+        tiene_seguro: document.getElementById('tiene_seguro').value,
+        donde_duermen: document.getElementById('donde_duermen').value,
+        servicios_interrumpidos: getCheckedValues('.svc-chk'),
+
+        // Módulo 5: Apreciación del Daño
+        nivel_dano_vivienda: document.getElementById('nivel_dano_vivienda').value,
+        nivel_dano_enseres: document.getElementById('nivel_dano_enseres').value,
+        dano_significativo: document.getElementById('dano_significativo').value,
+        vivienda_habitable: document.getElementById('vivienda_habitable').value,
+
+        // Módulo 5-B: Certificado de Condición de Habitabilidad (Dirección de Obras MLS)
+        certificado_habitabilidad: getCertHabitabilidadData(),
+
+        // Módulo 6: Redes
+        ayuda_corto_plazo: document.getElementById('ayuda_corto_plazo').value,
+        tipo_ayuda_terceros: document.getElementById('tipo_ayuda_terceros').value,
+        participacion_org: document.getElementById('participacion_org').value,
+
+        // Módulo 7: Firmas y Foto Vinculada
+        foto_id: photoBase64 ? (userFibeID + "_FOTO_1.jpg") : "SIN_FOTO",
+        rut_encuestado: document.getElementById('rut_encuestado').value,
+        rut_encuestador: document.getElementById('rut_encuestador').value,
+        firma_encuestado_data: sigCanvas1 ? sigCanvas1.toDataURL() : null,
+        firma_encuestador_data: sigCanvas2 ? sigCanvas2.toDataURL() : null,
+        notas: document.getElementById('notas').value,
+        foto_data: photoBase64 || null
+      };
+
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      records.push(record);
+      setStorageItem('fibe_records', JSON.stringify(records));
+
+      showToast("✅ Ficha FIBE Oficial " + record.fibe_id + " Guardada");
+      updateRecordCount();
+    }
+
+    function getCheckedValues(selector) {
+      var arr = [];
+      document.querySelectorAll(selector).forEach(chk => { if (chk.checked) arr.push(chk.value); });
+      return arr.join("; ");
+    }
+
+    function showToast(msg) {
+      var t = document.getElementById('toast');
+      if (t) { t.innerText = msg; t.style.display = 'block'; setTimeout(function() { t.style.display = 'none'; }, 3000); }
+    }
+
+    function updateRecordCount() {
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      if (document.getElementById('record-count')) document.getElementById('record-count').innerText = records.length;
+      if (document.getElementById('rec-total')) document.getElementById('rec-total').innerText = records.length;
+    }
+
+    function loadRecordsList() {
+      var container = document.getElementById('records-list');
+      if (!container) return;
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      if (records.length === 0) {
+        container.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:20px; font-size:0.8rem;">No hay fichas FIBE guardadas aún.</div>';
+        return;
+      }
+
+      var html = '';
+      records.forEach(function(r) {
+        html += `
+          <div class="record-card">
+            <div style="display:flex; justify-content:space-between; font-weight:800; color:#38bdf8; font-size:0.8rem;">
+              <span>📋 ${r.fibe_id}</span>
+              <span style="color:#6ee7b7;">${r.fecha_encuestaje || ''}</span>
+            </div>
+            <div style="font-size:0.75rem; color:#f8fafc; margin-top:4px;">
+              <strong>Jefe Hogar:</strong> ${r.nombre_jefe || 'Sin nombre'} (${r.cant_integrantes} integrantes)
+            </div>
+            <div style="font-size:0.72rem; color:#94a3b8;">
+              <strong>Dirección:</strong> ${r.direccion || ''} ${r.num_casa || ''}, ${r.sector || ''}, ${r.comuna || ''}
+            </div>
+            <div style="font-size:0.72rem; color:#fb923c; margin-top:2px;">
+              <strong>Daño Vivienda:</strong> ${r.nivel_dano_vivienda || ''}
+            </div>
+            <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" style="flex:1; min-width:110px; background:#0f766e; color:#ffffff; border:1px solid #14b8a6; padding:6px 8px; border-radius:6px; font-weight:800; font-size:0.68rem; cursor:pointer;" onclick="downloadSingleSignature('${r.fibe_id}', 'encuestado')">
+                ✒️ Firma Encuestado
+              </button>
+              <button type="button" style="flex:1; min-width:110px; background:#0284c7; color:#ffffff; border:1px solid #38bdf8; padding:6px 8px; border-radius:6px; font-weight:800; font-size:0.68rem; cursor:pointer;" onclick="downloadSingleSignature('${r.fibe_id}', 'encuestador')">
+                ✍️ Firma Encuestador
+              </button>
+              <button type="button" style="flex:1; min-width:110px; background:#d97706; color:#ffffff; border:1px solid #f59e0b; padding:6px 8px; border-radius:6px; font-weight:800; font-size:0.68rem; cursor:pointer;" onclick="downloadRecordPhoto('${r.fibe_id}')">
+                📷 Descargar Foto
+              </button>
+            </div>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    /* EXPORTADORES DE DATOS COMPLETOS PARA MUNICIPIO */
+    function exportCSV() {
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      if (records.length === 0) { alert("No hay datos para exportar."); return; }
+
+      var headers = [
+        "FIBE_ID", "FOTO_ID", "FECHA_EVENTO", "FECHA_ENCUESTAJE", "EMERGENCIA", "LATITUD", "LONGITUD",
+        "REGION", "COMUNA", "LOCALIDAD", "SECTOR", "UNIDAD_VECINAL", "ZONA", "DIRECCION",
+        "NUM_CASA", "DEPTO", "BLOCK", "TELEFONO1", "TELEFONO2", "CANT_INTEGRANTES",
+        "CANT_EMBARAZADAS", "CANT_CRONICOS", "NOMBRE_JEFE_HOGAR", "RUT_JEFE_HOGAR",
+        "CUIDADOS_ESPECIALES", "DEPENDENCIAS_MEDICAS", "NECESIDADES_PRIORITARIAS",
+        "TIPO_VIVIENDA", "OCUPACION_SITIO", "TIENE_SEGURO", "DONDE_DUERMEN", "SERVICIOS_INTERRUMPIDOS",
+        "NIVEL_DANO_VIVIENDA", "NIVEL_DANO_ENSERES", "DANO_SIGNIFICATIVO", "VIVIENDA_HABITABLE",
+        "CERT_TIPO_INMUEBLE", "CERT_ESTRUCTURA", "CERT_CONDICION", "CERT_RUT_PROPIETARIO", "CERT_OBSERVACIONES",
+        "CERT_FUNDACIONES", "CERT_MUROS", "CERT_VIGAS", "CERT_PILARES", "CERT_LOSAS",
+        "CERT_ESCALERAS", "CERT_TECHUMBRES", "CERT_CORNISAS", "CERT_ESTANQUES", "CERT_BALCONES", "CERT_ESPACIOS_COMUNES",
+        "AYUDA_TERCEROS", "TIPO_AYUDA_TERCEROS", "PARTICIPACION_ORG", "RUT_ENCUESTADO", "RUT_ENCUESTADOR", "NOTAS"
+      ];
+
+      var csvRows = [];
+      csvRows.push(headers.join(","));
+
+      records.forEach(function(r) {
+        var fotoIdStr = r.foto_id ? r.foto_id : (r.fibe_id ? r.fibe_id + "_FOTO_1.jpg" : "SIN_FOTO");
+        var row = [
+          r.fibe_id, cleanCsvStr(fotoIdStr), r.fecha_evento, r.fecha_encuestaje, cleanCsvStr(r.nombre_emergencia), r.lat, r.lng,
+          cleanCsvStr(r.region), cleanCsvStr(r.comuna), cleanCsvStr(r.localidad), cleanCsvStr(r.sector), cleanCsvStr(r.unidad_vecinal), cleanCsvStr(r.zona_vivienda), cleanCsvStr(r.direccion),
+          cleanCsvStr(r.num_casa), cleanCsvStr(r.depto), cleanCsvStr(r.block), cleanCsvStr(r.telefono1), cleanCsvStr(r.telefono2), r.cant_integrantes,
+          r.cant_embarazadas, r.cant_cronicos, cleanCsvStr(r.nombre_jefe), cleanCsvStr(r.rut_jefe),
+          cleanCsvStr(r.cuidados_especiales), cleanCsvStr(r.dependencias_medicas), cleanCsvStr(r.necesidades_prioritarias),
+          cleanCsvStr(r.tipo_vivienda), cleanCsvStr(r.ocupacion_sitio), cleanCsvStr(r.tiene_seguro), cleanCsvStr(r.donde_duermen), cleanCsvStr(r.servicios_interrumpidos),
+          cleanCsvStr(r.nivel_dano_vivienda), cleanCsvStr(r.nivel_dano_enseres), cleanCsvStr(r.dano_significativo), cleanCsvStr(r.vivienda_habitable),
+          // Certificado de Habitabilidad
+          (function() {
+            var c = r.certificado_habitabilidad || {};
+            var ed = c.cert_elementos_constructivos || {};
+            return [
+              cleanCsvStr(c.cert_tipo_inmueble || ''),
+              cleanCsvStr(c.cert_estructura_predominante || ''),
+              cleanCsvStr(c.cert_condicion_habitabilidad || ''),
+              cleanCsvStr(c.cert_rut_propietario || ''),
+              cleanCsvStr(c.cert_observaciones || ''),
+              cleanCsvStr(ed['Fundaciones / Asentamientos'] || ''),
+              cleanCsvStr(ed['Muros'] || ''),
+              cleanCsvStr(ed['Vigas'] || ''),
+              cleanCsvStr(ed['Pilares / Columnas'] || ''),
+              cleanCsvStr(ed['Losas'] || ''),
+              cleanCsvStr(ed['Escaleras'] || ''),
+              cleanCsvStr(ed['Techumbres'] || ''),
+              cleanCsvStr(ed['Cornisas'] || ''),
+              cleanCsvStr(ed['Estanques A.P.'] || ''),
+              cleanCsvStr(ed['Balcones'] || ''),
+              cleanCsvStr(ed['Espacios Comunes'] || '')
+            ].join(',');
+          })(),
+          cleanCsvStr(r.ayuda_corto_plazo), cleanCsvStr(r.tipo_ayuda_terceros), cleanCsvStr(r.participacion_org), cleanCsvStr(r.rut_encuestado), cleanCsvStr(r.rut_encuestador), cleanCsvStr(r.notas)
+        ];
+        csvRows.push(row.join(","));
+      });
+
+      var blob = new Blob(["\ufeff" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "FIBE_MUNICIPAL_LA_SERENA_" + new Date().toISOString().slice(0,10) + ".csv";
+      link.click();
+    }
+
+    function cleanCsvStr(str) {
+      if (!str) return '""';
+      return '"' + str.toString().replace(/"/g, '""') + '"';
+    }
+
+    function exportGeoJSON() {
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      if (records.length === 0) { alert("No hay datos para exportar."); return; }
+
+      var features = [];
+      records.forEach(function(r) {
+        var lat = parseFloat(r.lat);
+        var lng = parseFloat(r.lng);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          features.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [lng, lat] },
+            properties: r
+          });
+        }
+      });
+
+      var geojson = { type: "FeatureCollection", features: features };
+      var blob = new Blob([JSON.stringify(geojson, null, 2)], { type: "application/json" });
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "CAPA_FIBE_CAPA_SIG_" + new Date().toISOString().slice(0,10) + ".geojson";
+      link.click();
+    }
+
+    function exportJSON() {
+      var records = getStorageItem('fibe_records', '[]');
+      var blob = new Blob([records], { type: "application/json" });
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "FIBE_RESPALDO_COMPLETO.json";
+      link.click();
+    }
+
+    /* DESCARGA DIRECTA INDIVIDUAL DE FIRMAS EN FORMATO PNG - BLINDADA CON CLEANUP */
+    function downloadSingleSignature(fibe_id, tipo) {
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      var targetRecord = records.find(function(r) { return r.fibe_id === fibe_id; });
+      if (!targetRecord) { alert("Ficha no encontrada."); return; }
+
+      var sigData = tipo === 'encuestado' ? targetRecord.firma_encuestado_data : targetRecord.firma_encuestador_data;
+      var labelNombre = tipo === 'encuestado' ? "FIRMA_ENCUESTADO" : "FIRMA_ENCUESTADOR";
+
+      if (!sigData) {
+        alert("⚠️ No hay firma registrada para " + (tipo === 'encuestado' ? 'el encuestado' : 'el encuestador') + ".");
+        return;
+      }
+
+      triggerDirectDownload(sigData, targetRecord.fibe_id + "_" + labelNombre + ".png");
+      showToast("🖊️ Firma " + (tipo === 'encuestado' ? 'Encuestado' : 'Encuestador') + " descargada");
+    }
+
+    /* DESCARGA DIRECTA INDIVIDUAL DE FOTO ESTAMPADA - BLINDADA CON CLEANUP */
+    function downloadRecordPhoto(fibe_id) {
+      var records = JSON.parse(getStorageItem('fibe_records', '[]'));
+      var targetRecord = records.find(function(r) { return r.fibe_id === fibe_id; });
+      if (!targetRecord) { alert("Ficha no encontrada."); return; }
+
+      if (!targetRecord.foto_data) {
+        alert("⚠️ Esta ficha no contiene fotografía registrada.");
+        return;
+      }
+
+      var fileName = targetRecord.foto_id ? targetRecord.foto_id : (targetRecord.fibe_id + "_FOTO.jpg");
+      triggerDirectDownload(targetRecord.foto_data, fileName);
+      showToast("📷 Descargando foto estampada...");
+    }
+
+    /* DISPARADOR BLINDADO DE DESCARGA DIRECTA MULTI-DESCARGA (CON LIBERACIÓN DE MEMORIA) */
+    function triggerDirectDownload(dataUrlStr, filename) {
+      try {
+        var link = document.createElement('a');
+        link.download = filename;
+        link.style.display = 'none';
+
+        // Si es Data URL base64, convertir a Blob explícito para prevenir fuga de memoria en webviews móviles
+        if (dataUrlStr.indexOf('data:') === 0) {
+          var arr = dataUrlStr.split(','), mime = arr[0].match(/:(.*?);/)[1],
+              bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n);
+          while(n--){
+            u8arr[n] = bstr.charCodeAt(n);
+          }
+          var blob = new Blob([u8arr], {type:mime});
+          var blobUrl = URL.createObjectURL(blob);
+          link.href = blobUrl;
+          document.body.appendChild(link);
+          link.click();
+          
+          setTimeout(function() {
+            if (link.parentNode) link.parentNode.removeChild(link);
+            URL.revokeObjectURL(blobUrl);
+          }, 400);
+        } else {
+          link.href = dataUrlStr;
+          document.body.appendChild(link);
+          link.click();
+          setTimeout(function() {
+            if (link.parentNode) link.parentNode.removeChild(link);
+          }, 300);
+        }
+      } catch(e) {
+        // Fallback básico ante cualquier eventualidad
+        var a = document.createElement('a');
+        a.href = dataUrlStr;
+        a.download = filename;
+        a.click();
+      }
+    }
+
+    /* TRAZADOR DE RUTAS DE PATRULLAJE GPS */
+    var isTrackingActive = false;
+    var trackWatchId = null;
+    var trackPoints = [];
+    var trackDistanceKm = 0;
+
+    function toggleTracking() {
+      var btn = document.getElementById('btn-toggle-track');
+      var badge = document.getElementById('tracking-status-badge');
+
+      if (!isTrackingActive) {
+        if (!navigator.geolocation) { alert("Geolocation no soportada."); return; }
+        
+        isTrackingActive = true;
+        if (btn) { btn.innerText = "⏹️ Detener Trazado"; btn.style.background = "#b91c1c"; }
+        if (badge) { badge.innerText = "En Trazado"; badge.style.borderColor = "#10b981"; badge.style.color = "#6ee7b7"; }
+
+        trackWatchId = navigator.geolocation.watchPosition(
+          function(pos) {
+            var lat = pos.coords.latitude;
+            var lng = pos.coords.longitude;
+
+            if (trackPoints.length > 0) {
+              var prev = trackPoints[trackPoints.length - 1];
+              var d = calcHaversineDist(prev.lat, prev.lng, lat, lng);
+              trackDistanceKm += d;
+            }
+
+            trackPoints.push({ lat: lat, lng: lng, time: new Date().toISOString() });
+
+            if (document.getElementById('track-dist-val')) document.getElementById('track-dist-val').innerText = trackDistanceKm.toFixed(2) + " km";
+            if (document.getElementById('track-pts-val')) document.getElementById('track-pts-val').innerText = trackPoints.length;
+            if (document.getElementById('track-count')) document.getElementById('track-count').innerText = trackDistanceKm.toFixed(1);
+          },
+          function(err) {
+            showToast("⚠️ Esperando señal GPS para ruta...");
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+
+        showToast("🧭 Trazado de ruta GPS iniciado");
+      } else {
+        isTrackingActive = false;
+        if (trackWatchId) navigator.geolocation.clearWatch(trackWatchId);
+        if (btn) { btn.innerText = "▶️ Iniciar Trazado"; btn.style.background = "#10b981"; }
+        if (badge) { badge.innerText = "Detenido"; badge.style.borderColor = "#ef4444"; badge.style.color = "#fca5a5"; }
+        showToast("⏹️ Trazado de ruta detenido");
+      }
+    }
+
+    function calcHaversineDist(lat1, lon1, lat2, lon2) {
+      var R = 6371; // km
+      var dLat = (lat2 - lat1) * Math.PI / 180;
+      var dLon = (lon2 - lon1) * Math.PI / 180;
+      var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+      var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
+    }
+
+    function exportTrackGeoJSON() {
+      if (trackPoints.length === 0) { alert("No hay trayectorias registradas aún."); return; }
+
+      var coordinates = trackPoints.map(p => [p.lng, p.lat]);
+      var geojson = {
+        type: "FeatureCollection",
+        features: [{
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: coordinates },
+          properties: {
+            fecha: new Date().toISOString().slice(0,10),
+            distancia_km: trackDistanceKm.toFixed(2),
+            puntos_totales: trackPoints.length
+          }
+        }]
+      };
+
+      var blob = new Blob([JSON.stringify(geojson, null, 2)], { type: "application/json" });
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "RUTA_PATRULLA_GRD_" + new Date().toISOString().slice(0,10) + ".geojson";
+      link.click();
+      showToast("🗺️ Ruta GeoJSON descargada");
+    }
+
+    function clearTrack() {
+      if (confirm("¿Desea reiniciar la trayectoria registrada de la patrulla?")) {
+        if (isTrackingActive) toggleTracking();
+        trackPoints = [];
+        trackDistanceKm = 0;
+        if (document.getElementById('track-dist-val')) document.getElementById('track-dist-val').innerText = "0.00 km";
+        if (document.getElementById('track-pts-val')) document.getElementById('track-pts-val').innerText = "0";
+        if (document.getElementById('track-count')) document.getElementById('track-count').innerText = "0";
+        showToast("🗑️ Trayectoria de ruta limpiada");
+      }
+    }
+
+    function clearRecords() {
+      if (confirm("⚠️ ¿Está seguro de borrar todas las fichas guardadas localmente en este dispositivo?")) {
+        setStorageItem('fibe_records', '[]');
+        updateRecordCount();
+        loadRecordsList();
+        showToast("🗑️ Registros locales eliminados");
+      }
+    }
+
+    // Inicializar tabla de elementos constructivos del Certificado de Habitabilidad
+    document.addEventListener('DOMContentLoaded', function() {
+      initCertHabitabilidad();
+    });
+    // Fallback por si DOMContentLoaded ya se disparó (script al final del body)
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      initCertHabitabilidad();
+    }
+
+  </script>
+</body>
+</html>
